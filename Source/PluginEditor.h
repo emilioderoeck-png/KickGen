@@ -16,7 +16,9 @@ public:
     ~MainView() override;
 
     void paint(juce::Graphics&) override;
+    void paintOverChildren(juce::Graphics&) override;
     void resized() override;
+    void setScale(float s) { scale = s; applyTransform(); }
 
 private:
     void timerCallback() override;
@@ -25,30 +27,41 @@ private:
     void exportKick();
     void dragKickOut();
     void updateHeader();
+    void punch();                 // play the kick from the UI: sound, slam and a shake
+    void applyTransform();
+    void buildGrain();
 
     KickGenProcessor& proc;
 
-    // header
-    juce::Label title, kickName, kickGenre;
-    juce::TextButton prevBtn { "<" }, nextBtn { ">" }, playBtn { "PLAY" }, saveBtn { "SAVE" }, exportBtn { "EXPORT WAV" };
+    // title
+    kgui::TriButton prevBtn { false }, nextBtn { true };
+    kgui::SlabButton playBtn { "PLAY", kgui::Colours::ink, kgui::Colours::bone, 36.0f },
+                     saveBtn { "SAVE", kgui::Colours::bone, kgui::Colours::ink, 16.0f },
+                     exportBtn { "EXPORT WAV", kgui::Colours::bone, kgui::Colours::ink, 16.0f };
+    juce::String nameText, divisionText;
 
-    // generator
+    // generator strip
     juce::ComboBox genreBox;
-    juce::TextButton generateBtn { "GENERATE KICK" }, mutateBtn { "MUTATE" };
+    kgui::GloveButton generateBtn;
+    kgui::SlabButton mutateBtn { "MUTATE", kgui::Colours::ink, kgui::Colours::red, 19.0f };
     juce::Slider variation;
-    juce::Label variationLabel;
-    juce::ToggleButton lockPitch { "Pitch" }, lockEnv { "Envelope" }, lockClick { "Click" }, lockSat { "Saturation" };
-    juce::Label lockLabel;
+    juce::TextButton lockPitch { "PITCH" }, lockEnv { "ENV" }, lockClick { "CLICK" }, lockSat { "SAT" };
 
     kgui::WaveformView wave;
     kgui::LibraryPanel library;
 
-    kgui::Section pitchSec { "PITCH", kgui::Colours::accent2 }, bodySec { "BODY" }, ampSec { "AMP ENVELOPE" },
-                  clickSec { "CLICK" }, satSec { "SATURATION" }, outSec { "TONE & OUTPUT" };
+    kgui::Section pitchSec { "PITCH", "01", kgui::Colours::bone, -0.7f, 3 },
+                  bodySec { "BODY", "02", kgui::Colours::red, 0.6f, 5 },
+                  ampSec { "ENVELOPE", "03", kgui::Colours::red, 0.6f, 8 },
+                  clickSec { "CLICK", "04", kgui::Colours::bone, -0.7f, 13 },
+                  satSec { "SATURATION", "05", kgui::Colours::bone, -0.7f, 21 },
+                  outSec { "OUTPUT", "06", kgui::Colours::red, 0.6f, 34 };
     std::vector<std::unique_ptr<juce::Component>> controls;
 
+    juce::Image grain;
     std::unique_ptr<juce::FileChooser> chooser;
-    int seenVersion = -1, seenHits = 0, pendingFrames = 0;
+    int seenVersion = -1, seenHits = 0, pendingFrames = 0, shakeFrames = 0, punchFrames = 0;
+    float scale = 1.0f;
     juce::String seenName;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainView)
