@@ -7,7 +7,7 @@
 namespace kg
 {
 
-struct KickStats { double t20, t40, top, mid, peakDb, peakHz, punch, knock, atkTop; };
+struct KickStats { double t20, t40, top, mid, peakDb, peakHz, punch, knock, atkTop, oomph; };
 
 // magnitude spectrum (dB) of the first 400 ms at 20..300 Hz, Hann windowed
 static std::vector<double> lowSpectrum(const std::vector<float>& x, double fs, std::vector<double>& freqs)
@@ -91,6 +91,8 @@ static KickStats analyse(const KickSettings& k, double fs)
     std::vector<float> a30(x.begin(), x.begin() + (long) std::min(x.size(), (size_t) (0.03 * fs)));
     std::vector<float> a150(x.begin(), x.begin() + (long) std::min(x.size(), (size_t) (0.15 * fs)));
     s.atkTop = 10.0 * std::log10(bandEnergy(a30, fs, 2000, 0) / bandEnergy(a150, fs, 0, 150));
+    // oomph: energy at and below the note (up to 1.4x) against the knock band (1.6x..2.6x the note), whole kick
+    s.oomph = 10.0 * std::log10(bandEnergy(x, fs, 0, 1.4 * f0) / bandEnergy(x, fs, 1.6 * f0, 2.6 * f0));
     float pk = 0; for (float v : x) pk = std::max(pk, std::fabs(v));
     s.peakDb = 20.0 * std::log10(pk + 1e-9);
     return s;

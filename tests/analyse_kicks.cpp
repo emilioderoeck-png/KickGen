@@ -32,8 +32,8 @@ int main(int argc, char** argv)
         if (! summary)
         {
             if (p.genre != lastGenre) { std::printf("\n%s\n", p.genre.c_str()); lastGenre = p.genre; }
-            std::printf("  %-18s %-4s t-20 %4.0f  t-40 %4.0f  atk-top %6.1f  mid %6.1f  low-peak %3.0f Hz  90-120 %5.1f  2xnote %5.1f dB  peak %5.1f  %s %.0f dB\n", p.name.c_str(),
-                        noteName(p.settings.i(pNote)).c_str(), s.t20, s.t40, s.atkTop, s.mid, s.peakHz, s.punch, s.knock, s.peakDb,
+            std::printf("  %-18s %-4s t-20 %4.0f  t-40 %4.0f  atk-top %6.1f  mid %6.1f  low-peak %3.0f Hz  90-120 %5.1f  2xnote %5.1f  oomph %5.1f dB  peak %5.1f  %s %.0f dB\n", p.name.c_str(),
+                        noteName(p.settings.i(pNote)).c_str(), s.t20, s.t40, s.atkTop, s.mid, s.peakHz, s.punch, s.knock, s.oomph, s.peakDb,
                         satNames()[(size_t) sat].c_str(), sat ? p.settings[pDrive] : 0.0f);
         }
         sum20 += s.t20; sum40 += s.t40; sumTop += s.atkTop; sumPunch += s.punch; sumKnock += s.knock; sumPeakHz += s.peakHz; sumDrive += sat ? p.settings[pDrive] : 0.0f;

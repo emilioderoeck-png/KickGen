@@ -115,7 +115,7 @@ int main()
         // follow MIDI: the kick lands exactly on the key played, whatever note the kick is set to;
         // keys above B1 / below C-1 move by octaves into the kick range
         KickSettings k;
-        k.set(pNote, 29); k.set(pFollowMidi, 1); k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pPunch, 0);
+        k.set(pNote, 29); k.set(pFollowMidi, 1); k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pPunch, 0); k.set(pHighpass, 10);
         k.set(pTrigMode, 1); k.set(pSustain, 0.6f);
         const size_t from = (size_t) (0.2 * fs);
         for (int played : { 12, 24, 31, 33, 36, 40, 45, 47, 48, 57, 60, 69, 84, 5 })
@@ -235,11 +235,12 @@ int main()
                           genreNames()[(size_t) g].c_str(), i, peakOf(x));
                     // generated kicks follow the same sound targets as the library (with a little slack)
                     const std::string gn = genreNames()[(size_t) g];
-                    const bool longKick = gn == "Hip-Hop / 808" || gn == "Dub Techno" || gn == "Hard Techno" || gn == "Electro";
+                    const bool longKick = gn == "Dub Techno" || gn == "Electro";
                     const auto st = analyse(k, fs);
                     CHECK(longKick || st.t20 <= 320.0, "%s generated #%d too long: %.0f ms", gn.c_str(), i, st.t20);
                     CHECK(st.atkTop <= -22.0, "%s generated #%d too clicky: %.1f dB", gn.c_str(), i, st.atkTop);
-                    CHECK(longKick || st.knock >= -11.0, "%s generated #%d no knock: %.1f dB", gn.c_str(), i, st.knock);
+                    CHECK(longKick || st.knock >= -16.0, "%s generated #%d no knock: %.1f dB", gn.c_str(), i, st.knock);
+                    CHECK(st.oomph >= 2.5, "%s generated #%d no oomph: %.1f dB", gn.c_str(), i, st.oomph);
                 }
             }
             std::printf("  %-18s avg tail %.1f Hz, decay %.0f..%.0f ms, drive %.0f..%.0f dB\n", genreNames()[(size_t) g].c_str(),
@@ -266,22 +267,25 @@ int main()
     }
 
     // ---------------------------------------------------------------- sound targets (first listening round:
-    // "too saturated, too long, too clicky, no 90-120 Hz")
+    // "too saturated, too long, too clicky, no 90-120 Hz", then "needs the oomph back")
     {
         const double fs = 48000.0;
         for (auto& p : lib)
         {
             const auto st = analyse(p.settings, fs);
-            const bool heavy = p.genre == "Acid Techno" || p.genre == "Hard Techno";
-            const bool longKick = p.genre == "Hip-Hop / 808" || p.genre == "Dub Techno" || p.genre == "Hard Techno" || p.genre == "Electro";
+            const bool heavy = p.genre == "Acid Techno";
+            const bool longKick = p.genre == "Dub Techno" || p.genre == "Electro";
             const bool deep = longKick;
             const float drive = p.settings.i(pSatType) == satOff ? 0.0f : p.settings[pDrive];
-            CHECK(drive <= (heavy ? 15.0f : (p.genre == "Acid House" || p.genre == "Hip-Hop / 808" || p.settings.i(pSatType) == satBitcrush ? 12.0f : 4.0f)),
+            CHECK(drive <= (p.settings.i(pSatType) == satBitcrush ? 12.0f : (heavy ? 6.0f : 4.0f)),
                   "%s drive %.1f dB", p.name.c_str(), drive);
-            CHECK(longKick || st.t20 <= 260.0, "%s too long: falls 20 dB after %.0f ms", p.name.c_str(), st.t20);
-            CHECK(longKick || st.t40 <= 380.0, "%s too long: falls 40 dB after %.0f ms", p.name.c_str(), st.t40);
+            CHECK(longKick || st.t20 <= 300.0, "%s too long: falls 20 dB after %.0f ms", p.name.c_str(), st.t20);
+            CHECK(longKick || st.t40 <= 400.0, "%s too long: falls 40 dB after %.0f ms", p.name.c_str(), st.t40);
             CHECK(st.atkTop <= -25.0, "%s too clicky: attack top %.1f dB", p.name.c_str(), st.atkTop);
-            CHECK(deep || st.knock >= -8.0, "%s no knock: 2x note %.1f dB below the peak", p.name.c_str(), -st.knock);
+            CHECK(deep || st.knock >= -14.5, "%s no knock: 2x note %.1f dB below the peak", p.name.c_str(), -st.knock);
+            // second listening round: "removed everything below the 90-120 peak, it still needs that oomph"
+            CHECK(st.knock <= -7.0, "%s knock too loud: 2x note only %.1f dB below the peak", p.name.c_str(), -st.knock);
+            CHECK(st.oomph >= 4.0, "%s no oomph: note only %.1f dB above the knock band", p.name.c_str(), st.oomph);
             CHECK(st.peakHz >= 0.85 * fundamentalHz(p.settings), "%s peaks at %.0f Hz, below its note", p.name.c_str(), st.peakHz);
         }
     }

@@ -10,9 +10,8 @@ Note names follow Logic (middle C = C3): F0 = 43.65 Hz, A0 = 55 Hz, C1 = 65.4 Hz
 
 ## What's in it
 
-* **Library**: 102 designed kicks in 17 genres: Deep House, Progressive House, Acid House, Acid Techno, Minimal Techno,
-  Dub Techno, Trance, Disco, Tech House, Techno, Hard Techno, Melodic Techno, Afro House, UK Garage, Electro,
-  Hip-Hop / 808, Drum & Bass. Plus **My Kicks** for your own (SAVE button). Each kick shows its note in the list.
+* **Library**: 84 designed kicks in 14 genres: Deep House, Progressive House, Acid House, Acid Techno, Minimal Techno,
+  Dub Techno, Trance, Disco, Tech House, Techno, Melodic Techno, UK Garage, Electro, Drum & Bass. Plus **My Kicks** for your own (SAVE button). Each kick shows its note in the list.
 * **Generate kick**: pick a genre, press GENERATE KICK. The generator learnt each genre's range from the library kicks
   (pitch, sweep, envelope, click, saturation, filters) and builds a new one inside it.
   * `VARIATION` 0 % = the genre's most typical kick, 100 % = anything the genre allows.
@@ -52,36 +51,37 @@ Note names follow Logic (middle C = C3): F0 = 43.65 Hz, A0 = 55 Hz, C1 = 65.4 Hz
 Any MIDI note triggers the kick (velocity-sensitive). Your own kicks are stored in
 `~/Library/Application Support/KickGen/User Kicks` as small text files.
 
-## How the library is designed (v1.1)
+## How the library is designed (v1.2)
 
-After the first listening round ("too saturated, too long, too clicky, no 90-120 Hz") every kick was redesigned along
-classic drum-synth practice (sine body with exponential pitch and amp envelopes, 909-style dark click, gentle
-saturation) and checked with `tests/analyse_kicks.cpp`:
+Two listening rounds so far: v1.0 was "too saturated, too long, too clicky, no 90-120 Hz"; v1.1 fixed that but "removed
+everything below the 90-120 peak, it still needs that oomph". v1.2 keeps the snappy, clean v1.1 sound and puts the weight
+back on the fundamental, with the knock as a bump on top. Checked with `tests/analyse_kicks.cpp`:
 
-| average over the 102 kicks | v1.0 | v1.1 |
-|---|---|---|
-| time to fall 20 dB | 452 ms | 199 ms |
-| time to fall 40 dB | 584 ms | 305 ms |
-| saturation drive | 9.2 dB | 3.5 dB |
-| top end in the attack (>2 kHz vs <150 Hz) | -31 dB | -43 dB |
-| 90-120 Hz vs the low peak | -20 dB | -6 dB |
+| average over the library | v1.0 | v1.1 | v1.2 |
+|---|---|---|---|
+| time to fall 20 dB | 452 ms | 199 ms | 208 ms |
+| saturation drive | 9.2 dB | 3.5 dB | 2.7 dB |
+| top end in the attack (>2 kHz vs <150 Hz) | -31 dB | -43 dB | -45 dB |
+| knock (around 2x the note) vs the low peak | -18 dB | -5 dB | -10.5 dB |
+| oomph (note and below vs the knock band) | +10 dB | +2 dB | +7 dB |
 
-* Fundamental F0..A#0 (44-58 Hz) for house and techno, up to C#1 for disco, garage and drum & bass; D0 only for 808s.
-* Body swept down 18-30 semitones over 30-70 ms with a soft curve, plus PUNCH, so there is a real bump around 2x the note.
-* Instant attack, 10-30 ms hold, 140-300 ms exponential decay, no sustain. Only 808s, dub and hard techno ring longer.
-* Click level 0.1-0.25, 2-4 kHz, 2-6 ms. Drive 0-3 dB on most kicks, 4-6 for acid house, 7-15 only for acid and hard techno.
+* Fundamental F0..A#0 (44-58 Hz) for house and techno, up to C#1 for disco, garage and drum & bass.
+* 38+ ms hold, 240-300 ms decay and a sub layer on house/techno kicks; a sweep that lands quickly keeps the energy on the note.
+* PUNCH tuned per kick so the knock sits ~10 dB under the fundamental. Turn PUNCH up for more 90-120 Hz, down for more weight.
+* Click level 0.1-0.25, 2-4 kHz, 2-6 ms. Drive 0-3 dB on most kicks, up to 5 dB for acid techno.
 
-`tests/test_kickgen.cpp` now fails the build if a kick breaks these targets (too long, too clicky, too much drive, no knock).
+`tests/test_kickgen.cpp` fails the build if a kick breaks these targets (too long, too clicky, too much drive, knock
+missing or too loud, oomph missing).
 
 ## Status
 
-* The DSP, library and generator are tested offline (`tests/test_kickgen.cpp`, runs in CI before the build): all 102 kicks
-  render cleanly at 44.1/48/96 kHz, every kick's tail lands on its note within 0.3 cents, every note C-1..B1 is checked,
+* The DSP, library and generator are tested offline (`tests/test_kickgen.cpp`, runs in CI before the build): all 84 kicks
+  render cleanly at 44.1/48/96 kHz, every kick's tail lands on its note within 0.2 cents, every note C-1..B1 is checked,
   MIDI notes land exactly on the key played,
   1,000 generated kicks per run stay in range, locks and retrigger (no click) are checked.
 * The plugin compiles without warnings (checked on Linux as VST3 + standalone; the macOS AU build runs in CI and is
   checked with `auval`). The interface was clicked through in the standalone app.
-* v1.0 was listened to once (feedback above); v1.1 has not been listened to yet.
+* v1.0 and v1.1 were listened to (feedback above); v1.2 has not been listened to yet.
 
 ## Layout
 
@@ -89,12 +89,12 @@ saturation) and checked with `tests/analyse_kicks.cpp`:
 Source/DSP/KickParams.h      parameter table (ids, ranges, defaults), note helpers
 Source/DSP/KickEngine.h      the synth: voice, envelopes, click, filters, retrigger, offline render
 Source/DSP/Saturation.h      the saturation types
-Source/DSP/KickLibrary.h     the 102 factory kicks as readable text lines, preset parser
+Source/DSP/KickLibrary.h     the 84 factory kicks as readable text lines, preset parser
 Source/DSP/KickGenerator.h   genre profiles learnt from the library, Generate and Mutate
 Source/Plugin*.{h,cpp}       JUCE plugin shell and editor
 Source/UI/                   look and feel, knobs, waveform view, library browser
 tests/test_kickgen.cpp       offline tests (no JUCE)
-tests/analyse_kicks.cpp      prints length, click, knock and drive of every library kick
+tests/analyse_kicks.cpp      prints length, click, knock, oomph and drive of every library kick
 ```
 
 Build locally: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release`.
