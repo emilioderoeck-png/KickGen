@@ -5,6 +5,7 @@
 #include "UI/Controls.h"
 #include "UI/WaveformView.h"
 #include "UI/LibraryPanel.h"
+#include "UI/BoxerView.h"
 
 // Everything on screen, laid out at a fixed design size; the editor scales it to the window size.
 class MainView : public juce::Component, private juce::Timer
@@ -27,7 +28,7 @@ private:
     void exportKick();
     void dragKickOut();
     void updateHeader();
-    void punch();                 // play the kick from the UI: sound, slam and a shake
+    void punch();                 // play the kick from the UI: sound, the ring comes alive, the boxer jabs, a shake
     void applyTransform();
     void buildGrain();
 
@@ -49,6 +50,7 @@ private:
 
     kgui::WaveformView wave;
     kgui::LibraryPanel library;
+    kgui::BoxerView boxer;
 
     kgui::Section pitchSec { "PITCH", "01", kgui::Colours::bone, -0.7f, 3 },
                   bodySec { "BODY", "02", kgui::Colours::red, 0.6f, 5 },

@@ -1,6 +1,7 @@
 #pragma once
 // The ring: the current kick drawn in bone ink on a black canvas, with ropes and corner pads. The red dashed line is
-// the pitch sweep. Every hit slams a giant word across the ring. Click it to hear the kick, drag it out to drop the
+// the pitch sweep. On every hit the kick comes alive: the wave jumps, a playhead runs through it in real time and the
+// ropes shake. Click it to hear the kick, drag it out to drop the
 // kick as a WAV file into Logic or Finder.
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -27,23 +28,24 @@ public:
         repaint();
     }
 
-    // a hit: next slam word, restart the slam animation
+    // a hit: next round, start the wave moving
     void flash()
     {
         ++round;
-        word = (word + 1) % numWords;
-        slamFrame = 0;
+        hitMs = juce::Time::getMillisecondCounterHiRes();
+        animating = true;
         repaint();
     }
     void tickFlash()
     {
-        if (slamFrame >= 0 && ++slamFrame > slamFrames) slamFrame = -1;
-        if (slamFrame != lastPainted) repaint();
+        if (! animating) return;
+        if (sinceHit() > std::max(0.25, duration) + 0.12) animating = false;
+        repaint();
     }
 
     void paint(juce::Graphics& g) override
     {
-        lastPainted = slamFrame;
+        const float e = animating ? (float) sinceHit() : 1.0e3f;
         const auto r = getLocalBounds().toFloat();
         const float w = r.getWidth(), h = r.getHeight();
         g.setColour(Colours::ink);
@@ -66,16 +68,37 @@ public:
             }
         }
 
-        // the kick: red hatching inside, bone outline
+        // the kick: red hatching inside, bone outline. While it plays, the wave jumps and shudders, and the part not
+        // played yet waits in a dimmer ink until the playhead reaches it.
+        const float pop = 1.0f + 0.38f * std::exp(-e / 0.07f);
+        const float shudder = 4.0f * std::exp(-e / 0.05f) * std::sin(e * 95.0f);
+        const auto waveT = juce::AffineTransform::scale(1.0f, pop, 0.0f, midY).translated(shudder, 0.0f);
+        auto fillT = fillPath, lineT = outlinePath;
+        fillT.applyTransform(waveT);
+        lineT.applyTransform(waveT);
+        const float playX = animating && duration > 0.0 ? plot.getX() + (float) (e / duration) * plot.getWidth() : r.getRight() + 10.0f;
+        for (int part = 0; part < 2; ++part)
         {
+            const bool played = part == 0;
             juce::Graphics::ScopedSaveState s(g);
-            g.reduceClipRegion(fillPath);
-            g.setColour(Colours::red);
-            for (float x = plot.getX() - h; x < plot.getRight() + h; x += 7.0f)
-                g.drawLine(x, plot.getBottom(), x + plot.getHeight(), plot.getY(), 3.0f);
+            g.reduceClipRegion(played ? juce::Rectangle<int>(0, 0, (int) playX, (int) h) : juce::Rectangle<int>((int) playX, 0, (int) w, (int) h));
+            {
+                juce::Graphics::ScopedSaveState s2(g);
+                g.reduceClipRegion(fillT);
+                g.setColour(played ? Colours::red : Colours::red.withAlpha(0.35f));
+                for (float x = plot.getX() - h; x < plot.getRight() + h; x += 7.0f)
+                    g.drawLine(x, plot.getBottom(), x + plot.getHeight(), plot.getY(), 3.0f);
+            }
+            g.setColour(played ? Colours::bone : Colours::muted);
+            g.strokePath(lineT, juce::PathStrokeType(played ? 3.0f : 2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
-        g.setColour(Colours::bone);
-        g.strokePath(outlinePath, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (playX < plot.getRight())
+        {
+            g.setColour(Colours::red);
+            g.fillRect(playX - 2.0f, plot.getY() + 20.0f, 4.0f, plot.getHeight() - 20.0f);
+            g.setColour(Colours::bone);
+            g.fillRect(playX - 0.5f, plot.getY() + 20.0f, 1.0f, plot.getHeight() - 20.0f);
+        }
         juce::Path dashed;
         const float dashes[] = { 10.0f, 6.0f };
         juce::PathStrokeType(2.5f).createDashedStroke(dashed, pitchPath, dashes, 2);
@@ -83,12 +106,18 @@ public:
         g.fillPath(dashed);
 
         // ropes (with a twist pattern), posts and corner pads
+        // the ropes shake on a hit (a sagging string, fixed at the posts)
+        const float wob = 3.5f * std::exp(-e / 0.18f) * std::sin(e * 38.0f);
         for (auto [y, t] : { std::pair<float, float> { 12.0f, 7.0f }, { 28.0f, 5.0f }, { h - 12.0f, 7.0f } })
         {
-            g.setColour(Colours::bone);
-            g.fillRect(0.0f, y - t * 0.5f, w, t);
-            g.setColour(Colours::ink.withAlpha(0.55f));
-            for (float x = 0.0f; x < w; x += 12.0f) g.fillRect(x, y - t * 0.5f, 3.0f, t);
+            for (float x = 0.0f; x < w; x += 12.0f)
+            {
+                const float dy = wob * std::sin(juce::MathConstants<float>::pi * x / w) * (y > h * 0.5f ? -1.0f : 1.0f);
+                g.setColour(Colours::bone);
+                g.fillRect(x, y - t * 0.5f + dy, 12.0f, t);
+                g.setColour(Colours::ink.withAlpha(0.55f));
+                g.fillRect(x, y - t * 0.5f + dy, 3.0f, t);
+            }
         }
         for (float x : { 0.0f, w - 18.0f })
         {
@@ -133,26 +162,6 @@ public:
         g.fillRect(infoBox);
         g.setColour(Colours::bone);
         g.drawText(info, infoBox.reduced(8.0f, 0.0f), juce::Justification::centredRight);
-
-        // the slam
-        if (slamFrame >= 0)
-        {
-            const float t = (float) slamFrame / 4.0f;                       // reaches its size in 4 frames
-            const float scale = t < 1.0f ? 2.6f - 1.75f * t : 1.0f - 0.08f * juce::jmax(0.0f, 1.0f - (t - 1.0f));
-            const float alpha = slamFrame > slamFrames - 4 ? (float) (slamFrames - slamFrame) / 4.0f : 1.0f;
-            const auto c = r.getCentre();
-            auto txt = roughTextPath(words[word], Fonts::anton(170.0f), r.withSizeKeepingCentre(w, 200.0f),
-                                     juce::Justification::centred, 2.0f, (uint32_t) (word + 3));
-            const auto tr = juce::AffineTransform::rotation(juce::degreesToRadians(-8.0f), c.x, c.y)
-                                .followedBy(juce::AffineTransform::scale(scale, scale, c.x, c.y));
-            txt.applyTransform(tr);
-            g.setColour(Colours::red.withAlpha(alpha));
-            g.fillPath(txt, juce::AffineTransform::translation(10.0f, 10.0f));
-            g.setColour(Colours::ink.withAlpha(alpha));
-            g.strokePath(txt, juce::PathStrokeType(10.0f, juce::PathStrokeType::mitered));
-            g.setColour(Colours::bone.withAlpha(alpha));
-            g.fillPath(txt);
-        }
     }
 
     void resized() override { buildPaths(); }
@@ -173,8 +182,7 @@ public:
     void mouseEnter(const juce::MouseEvent&) override { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
 
 private:
-    static constexpr int numWords = 5, slamFrames = 14;
-    const char* words[numWords] = { "THUD.", "WHAM.", "BOOM.", "K.O.", "CRACK." };
+    double sinceHit() const { return (juce::Time::getMillisecondCounterHiRes() - hitMs) * 0.001; }
 
     juce::Rectangle<float> plotArea() const { return getLocalBounds().toFloat().reduced(40.0f, 0.0f).withTrimmedTop(36.0f).withTrimmedBottom(20.0f); }
 
@@ -186,6 +194,7 @@ private:
         duration = (double) data.size() / fs;
         const int cols = (int) plot.getWidth();
         const float mid = plot.getCentreY() + 8.0f, halfH = plot.getHeight() * 0.46f;
+        midY = mid;
         const float scale = peak > 1.0e-4f ? 1.0f / std::max(peak, 0.5f) : 1.0f;
         std::vector<float> hi((size_t) cols), lo((size_t) cols);
         for (int c = 0; c < cols; ++c)
@@ -222,7 +231,10 @@ private:
     std::vector<float> data;
     double fs = 48000.0, duration = 0.0;
     float peak = 0.0f;
-    int round = 1, word = numWords - 1, slamFrame = -1, lastPainted = -1;
+    int round = 1;
+    double hitMs = 0.0;
+    float midY = 120.0f;
+    bool animating = false;
     bool dragStarted = false;
     juce::Path fillPath, outlinePath, pitchPath;
 };

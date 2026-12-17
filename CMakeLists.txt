@@ -56,6 +56,7 @@ target_sources(KickGen PRIVATE
     Source/UI/Controls.h
     Source/UI/WaveformView.h
     Source/UI/LibraryPanel.h
+    Source/UI/BoxerView.h
     Source/DSP/KickParams.h
     Source/DSP/Saturation.h
     Source/DSP/KickEngine.h

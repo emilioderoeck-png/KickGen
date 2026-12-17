@@ -192,12 +192,13 @@ MainView::MainView(KickGenProcessor& p) : proc(p), library(p)
     toggle(outSec, pOutClip, "CLIPPER", "");
 
     for (auto* s : { &pitchSec, &bodySec, &ampSec, &clickSec, &satSec, &outSec }) addAndMakeVisible(s);
+    addAndMakeVisible(boxer);
     addAndMakeVisible(generateBtn);   // last, so the glove sits on top of the ring's corner
 
     buildGrain();
     setSize(designW, designH);
     refreshKick(true);
-    startTimerHz(30);
+    startTimerHz(60);
 }
 
 MainView::~MainView() { stopTimer(); }
@@ -231,9 +232,6 @@ void MainView::paint(juce::Graphics& g)
         g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi).translated(0.0f, (float) designH));
         auto word = roughTextPath("KICKGEN", Fonts::anton(150.0f), { 250.0f, -6.0f, 520.0f, 120.0f }, juce::Justification::centredRight, 2.0f, 42);
         fillWorn(g, word, Colours::red, Colours::ink, 0.008f, 17);
-        g.setColour(Colours::bone);
-        g.setFont(Fonts::type(12.0f).withExtraKerningFactor(0.25f));
-        g.drawText("HEAVYWEIGHT KICK MACHINE  /  V" JucePlugin_VersionString, 18, 72, 520, 20, juce::Justification::centredLeft);
     }
 
     // title: division line + the kick's name, misprinted in bone under black
@@ -283,6 +281,7 @@ void MainView::resized()
     exportBtn.setBounds(1046, 64, 122, 42);
 
     library.setBounds(libraryArea);
+    boxer.setBounds(0, 556, 104, 216);
     wave.setBounds(ringArea);
 
     // generator strip
@@ -325,7 +324,8 @@ void MainView::punch()
 {
     proc.audition();
     wave.flash();           // straight away, not when the audio thread gets to it
-    punchFrames = 10;       // ...so the hit it reports back isn't slammed twice
+    boxer.punch();
+    punchFrames = 20;       // ...so the hit it reports back doesn't animate twice
     shakeFrames = 8;
 }
 
@@ -354,7 +354,7 @@ void MainView::timerCallback()
     // redraw the ring at most every 3 frames while knobs move
     if (proc.paramVersion.load() != seenVersion)
     {
-        if (++pendingFrames >= 3) { pendingFrames = 0; refreshKick(false); }
+        if (++pendingFrames >= 6) { pendingFrames = 0; refreshKick(false); }
     }
     else pendingFrames = 0;
 
@@ -365,9 +365,10 @@ void MainView::timerCallback()
         library.selectCurrentKick();
     }
     const int hits = proc.hitCounter.load();
-    if (hits != seenHits) { seenHits = hits; if (punchFrames == 0) wave.flash(); }
+    if (hits != seenHits) { seenHits = hits; if (punchFrames == 0) { wave.flash(); boxer.punch(); } }
     if (punchFrames > 0) --punchFrames;
     wave.tickFlash();
+    boxer.tick(1.0f / 60.0f);
     if (shakeFrames > 0) { --shakeFrames; applyTransform(); }
 }
 
