@@ -2,8 +2,11 @@
 
 A kick drum generator for Logic Pro (Audio Unit, plus VST3 and a standalone app), built with JUCE.
 
-The point: **every kick is in tune**. You pick the note the kick lands on (F1, G1, A1...), the plugin shows the exact
-frequency, and the pitch sweep always ends on that note. No more samples in the wrong key.
+The point: **every kick is in tune**. By default the kick plays exactly the MIDI note you press (draw an F0 in the piano
+roll, get a 43.65 Hz kick). The pitch sweep always ends on that note. No more samples in the wrong key.
+
+Note names follow Logic (middle C = C3): F0 = 43.65 Hz, A0 = 55 Hz, C1 = 65.4 Hz. Kick range is C-1 to B1
+(16-123 Hz); keys above or below move by octaves into that range.
 
 ## What's in it
 
@@ -15,14 +18,16 @@ frequency, and the pitch sweep always ends on that note. No more samples in the 
   * `VARIATION` 0 % = the genre's most typical kick, 100 % = anything the genre allows.
   * `KEEP` Pitch / Envelope / Click / Saturation: generate new kicks without touching those parts (keep your key!).
   * `MUTATE` nudges the current kick a little, the note stays.
-* **Pitch**: `NOTE` (C0-B2 with Hz), `FINE` (cents), sweep `AMOUNT` (semitones), `TIME`, `CURVE`, `SNAP` (very fast extra
-  transient sweep). `Follow MIDI`: off = every key plays the kick at its set note; on = middle C (C3 in Logic) plays the
-  set note and other keys transpose it.
-* **Body**: wave (Sine, Triangle, Warm, Hard), start `PHASE` (adds click at 90°), `SUB` layer with its own `SUB DECAY`.
-  The sub uses the same oscillator phase as the body, so it can never cancel it out.
+* **Pitch**: `MIDI note` switch (on by default): the key you play is the kick's pitch. Off: every key plays the `NOTE`
+  knob's pitch. `NOTE` is also what PLAY, the waveform and exports use. `FINE` (cents), sweep `AMOUNT` (semitones),
+  `TIME`, `CURVE`, `SNAP` (a very fast extra sweep of up to 2 octaves in ~2 ms, like the 808's attack).
+* **Body**: wave (Sine, Triangle, Warm, Hard), start `PHASE` (adds click at 90°), `PUNCH` + `PUNCH LEN`: the body's own
+  2nd harmonic on a short envelope that fades in as the sweep lands. That is the 90-120 Hz knock (for an F#0..A#0
+  kick), and it is always in tune because it is locked to the body's phase. `SUB` + `SUB LEN`: a pure sine on the same
+  phase, so it never cancels the body.
 * **Amp envelope**: `ATTACK`, `HOLD`, `DECAY`, `CURVE`, `SUSTAIN`, `RELEASE`, trigger `One-shot` (note length does not
   matter, the release follows the decay) or `Gate` (holds while the key is down, releases on note-off; for long 808s).
-* **Click**: Noise, Tick, Beater, Snap, Thump, with `LEVEL`, `TONE`, `LENGTH`.
+* **Click**: Noise (low-passed, 909 style), Tick (one smooth pulse), Beater, Snap, Thump, with `LEVEL`, `TONE`, `LENGTH`.
 * **Saturation**: Soft, Tube, Tape, Hard Clip, Fold, Overdrive, Bitcrush, with `DRIVE` and `MIX`. Drive makes the kick
   denser, not louder at the peak.
 * **Tone & output**: low-pass, high-pass (24 dB/oct), velocity sensitivity, level, output clipper.
@@ -47,14 +52,36 @@ frequency, and the pitch sweep always ends on that note. No more samples in the 
 Any MIDI note triggers the kick (velocity-sensitive). Your own kicks are stored in
 `~/Library/Application Support/KickGen/User Kicks` as small text files.
 
+## How the library is designed (v1.1)
+
+After the first listening round ("too saturated, too long, too clicky, no 90-120 Hz") every kick was redesigned along
+classic drum-synth practice (sine body with exponential pitch and amp envelopes, 909-style dark click, gentle
+saturation) and checked with `tests/analyse_kicks.cpp`:
+
+| average over the 102 kicks | v1.0 | v1.1 |
+|---|---|---|
+| time to fall 20 dB | 452 ms | 199 ms |
+| time to fall 40 dB | 584 ms | 305 ms |
+| saturation drive | 9.2 dB | 3.5 dB |
+| top end in the attack (>2 kHz vs <150 Hz) | -31 dB | -43 dB |
+| 90-120 Hz vs the low peak | -20 dB | -6 dB |
+
+* Fundamental F0..A#0 (44-58 Hz) for house and techno, up to C#1 for disco, garage and drum & bass; D0 only for 808s.
+* Body swept down 18-30 semitones over 30-70 ms with a soft curve, plus PUNCH, so there is a real bump around 2x the note.
+* Instant attack, 10-30 ms hold, 140-300 ms exponential decay, no sustain. Only 808s, dub and hard techno ring longer.
+* Click level 0.1-0.25, 2-4 kHz, 2-6 ms. Drive 0-3 dB on most kicks, 4-6 for acid house, 7-15 only for acid and hard techno.
+
+`tests/test_kickgen.cpp` now fails the build if a kick breaks these targets (too long, too clicky, too much drive, no knock).
+
 ## Status
 
 * The DSP, library and generator are tested offline (`tests/test_kickgen.cpp`, runs in CI before the build): all 102 kicks
-  render cleanly at 44.1/48/96 kHz, every kick's tail lands on its note within 0.2 cents, every note C0-B2 is checked,
+  render cleanly at 44.1/48/96 kHz, every kick's tail lands on its note within 0.3 cents, every note C-1..B1 is checked,
+  MIDI notes land exactly on the key played,
   1,000 generated kicks per run stay in range, locks and retrigger (no click) are checked.
 * The plugin compiles without warnings (checked on Linux as VST3 + standalone; the macOS AU build runs in CI and is
   checked with `auval`). The interface was clicked through in the standalone app.
-* Nobody has listened to it yet: expect a round of "this kick sounds off" tuning of the library.
+* v1.0 was listened to once (feedback above); v1.1 has not been listened to yet.
 
 ## Layout
 
@@ -67,6 +94,7 @@ Source/DSP/KickGenerator.h   genre profiles learnt from the library, Generate an
 Source/Plugin*.{h,cpp}       JUCE plugin shell and editor
 Source/UI/                   look and feel, knobs, waveform view, library browser
 tests/test_kickgen.cpp       offline tests (no JUCE)
+tests/analyse_kicks.cpp      prints length, click, knock and drive of every library kick
 ```
 
 Build locally: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release`.

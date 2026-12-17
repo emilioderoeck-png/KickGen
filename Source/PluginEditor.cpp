@@ -129,7 +129,8 @@ MainView::MainView(KickGenProcessor& p) : proc(p), library(p)
     const std::map<int, juce::String> labels {
         { kg::pPitchAmt, "AMOUNT" }, { kg::pPitchTime, "TIME" }, { kg::pPitchCurve, "CURVE" }, { kg::pPhase, "PHASE" },
         { kg::pDecayCurve, "CURVE" }, { kg::pClickType, "TYPE" }, { kg::pClickLevel, "LEVEL" }, { kg::pClickTone, "TONE" },
-        { kg::pClickLength, "LENGTH" }, { kg::pSatType, "TYPE" }, { kg::pSatMix, "MIX" }
+        { kg::pClickLength, "LENGTH" }, { kg::pSatType, "TYPE" }, { kg::pSatMix, "MIX" },
+        { kg::pPunchDecay, "PUNCH LEN" }, { kg::pSubDecay, "SUB LEN" }
     };
     auto labelFor = [&](int param) { auto it = labels.find(param); return it != labels.end() ? it->second : juce::String(); };
     auto knob = [&](Section& s, int param, int w = 70, juce::Colour c = Colours::accent)
@@ -158,10 +159,12 @@ MainView::MainView(KickGenProcessor& p) : proc(p), library(p)
     knob(pitchSec, pPitchTime, 70, Colours::accent2);
     knob(pitchSec, pPitchCurve, 70, Colours::accent2);
     knob(pitchSec, pSnap, 70, Colours::accent2);
-    toggle(pitchSec, pFollowMidi, "Follow MIDI", 124);
+    toggle(pitchSec, pFollowMidi, "MIDI note", 112);
 
-    choice(bodySec, pWave);
-    knob(bodySec, pPhase);
+    choice(bodySec, pWave, 96);
+    knob(bodySec, pPhase, 62);
+    knob(bodySec, pPunch);
+    knob(bodySec, pPunchDecay);
     knob(bodySec, pSubLevel);
     knob(bodySec, pSubDecay);
 

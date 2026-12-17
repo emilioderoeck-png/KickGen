@@ -2,6 +2,7 @@
 //   c++ -std=c++17 -O2 -ISource/DSP tests/test_kickgen.cpp -o /tmp/test_kickgen && /tmp/test_kickgen
 #include "KickEngine.h"
 #include "KickGenerator.h"
+#include "KickAnalysis.h"
 
 #include <cstdio>
 #include <cmath>
@@ -84,7 +85,7 @@ int main()
         for (auto& p : lib)
         {
             KickSettings k = p.settings;
-            k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pSubLevel, 0);
+            k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pSubLevel, 0); k.set(pPunch, 0);
             k.set(pHighpass, 10); k.set(pLowpass, 20000); k.set(pTrigMode, 1); k.set(pSustain, 0.5f);
             k.set(pDecay, std::max(k[pDecay], 200.0f));
             auto x = renderKick(k, fs, 2.0, 1.0f, 1.5);
@@ -111,15 +112,27 @@ int main()
             CHECK(std::fabs(cents) < 3.0, "note %s: %.3f Hz, want %.3f (%.1f ct)", noteName(n).c_str(), hz, midiToHz(n), cents);
         }
 
-        // follow MIDI: an octave up from C4 doubles the pitch
+        // follow MIDI: the kick lands exactly on the key played, whatever note the kick is set to;
+        // keys above B1 / below C-1 move by octaves into the kick range
         KickSettings k;
-        k.set(pFollowMidi, 1); k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pTrigMode, 1); k.set(pSustain, 0.6f);
-        auto a = renderKick(k, fs, 1.0, 1.0f, 0.9, 60);
-        auto b = renderKick(k, fs, 1.0, 1.0f, 0.9, 72);
+        k.set(pNote, 29); k.set(pFollowMidi, 1); k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pPunch, 0);
+        k.set(pTrigMode, 1); k.set(pSustain, 0.6f);
         const size_t from = (size_t) (0.2 * fs);
-        const double ha = measureHz(a, fs, from, from + (size_t) (0.5 * fs));
-        const double hb = measureHz(b, fs, from, from + (size_t) (0.5 * fs));
-        CHECK(std::fabs(hb / ha - 2.0) < 0.01, "follow MIDI: %.2f vs %.2f", ha, hb);
+        for (int played : { 12, 24, 31, 33, 36, 40, 45, 47, 48, 57, 60, 69, 84, 5 })
+        {
+            int want = played;
+            while (want > kMaxNote) want -= 12;
+            while (want < kMinNote) want += 12;
+            auto x = renderKick(k, fs, 1.0, 1.0f, 0.9, played);
+            const double hz = measureHz(x, fs, from, from + (size_t) (0.5 * fs));
+            const double cents = 1200.0 * std::log2(hz / midiToHz(want));
+            CHECK(std::fabs(cents) < 3.0, "follow MIDI: played %d (%s) gives %.2f Hz, want %.2f Hz", played, noteName(played).c_str(), hz, midiToHz(want));
+        }
+        // fixed mode ignores the key
+        k.set(pFollowMidi, 0);
+        auto fx = renderKick(k, fs, 1.0, 1.0f, 0.9, 40);
+        const double hfx = measureHz(fx, fs, from, from + (size_t) (0.5 * fs));
+        CHECK(std::fabs(1200.0 * std::log2(hfx / midiToHz(29))) < 3.0, "fixed mode %.2f Hz", hfx);
     }
 
     // ---------------------------------------------------------------- envelope behaviour
@@ -220,6 +233,13 @@ int main()
                     ++rendered;
                     CHECK(allFinite(x) && peakOf(x) > 0.2f && peakOf(x) <= 1.001f, "%s generated #%d peak %.3f",
                           genreNames()[(size_t) g].c_str(), i, peakOf(x));
+                    // generated kicks follow the same sound targets as the library (with a little slack)
+                    const std::string gn = genreNames()[(size_t) g];
+                    const bool longKick = gn == "Hip-Hop / 808" || gn == "Dub Techno" || gn == "Hard Techno" || gn == "Electro";
+                    const auto st = analyse(k, fs);
+                    CHECK(longKick || st.t20 <= 320.0, "%s generated #%d too long: %.0f ms", gn.c_str(), i, st.t20);
+                    CHECK(st.atkTop <= -22.0, "%s generated #%d too clicky: %.1f dB", gn.c_str(), i, st.atkTop);
+                    CHECK(longKick || st.knock >= -11.0, "%s generated #%d no knock: %.1f dB", gn.c_str(), i, st.knock);
                 }
             }
             std::printf("  %-18s avg tail %.1f Hz, decay %.0f..%.0f ms, drive %.0f..%.0f dB\n", genreNames()[(size_t) g].c_str(),
@@ -245,6 +265,27 @@ int main()
         CHECK(same0, "variation 0 is not stable");
     }
 
+    // ---------------------------------------------------------------- sound targets (first listening round:
+    // "too saturated, too long, too clicky, no 90-120 Hz")
+    {
+        const double fs = 48000.0;
+        for (auto& p : lib)
+        {
+            const auto st = analyse(p.settings, fs);
+            const bool heavy = p.genre == "Acid Techno" || p.genre == "Hard Techno";
+            const bool longKick = p.genre == "Hip-Hop / 808" || p.genre == "Dub Techno" || p.genre == "Hard Techno" || p.genre == "Electro";
+            const bool deep = longKick;
+            const float drive = p.settings.i(pSatType) == satOff ? 0.0f : p.settings[pDrive];
+            CHECK(drive <= (heavy ? 15.0f : (p.genre == "Acid House" || p.genre == "Hip-Hop / 808" || p.settings.i(pSatType) == satBitcrush ? 12.0f : 4.0f)),
+                  "%s drive %.1f dB", p.name.c_str(), drive);
+            CHECK(longKick || st.t20 <= 260.0, "%s too long: falls 20 dB after %.0f ms", p.name.c_str(), st.t20);
+            CHECK(longKick || st.t40 <= 380.0, "%s too long: falls 40 dB after %.0f ms", p.name.c_str(), st.t40);
+            CHECK(st.atkTop <= -25.0, "%s too clicky: attack top %.1f dB", p.name.c_str(), st.atkTop);
+            CHECK(deep || st.knock >= -8.0, "%s no knock: 2x note %.1f dB below the peak", p.name.c_str(), -st.knock);
+            CHECK(st.peakHz >= 0.85 * fundamentalHz(p.settings), "%s peaks at %.0f Hz, below its note", p.name.c_str(), st.peakHz);
+        }
+    }
+
     // ---------------------------------------------------------------- serialise round trip
     {
         KickSettings k = factoryPresets()[17].settings;
@@ -252,7 +293,8 @@ int main()
         CHECK(parseSettings(serialise(k), r) == 0, "serialise keys");
         bool same = true; for (int p = 0; p < NumParams; ++p) same = same && std::fabs(k[p] - r[p]) < 1e-3f;
         CHECK(same, "serialise round trip");
-        CHECK(parseNote("F1") == 29 && parseNote("A#1") == 34 && parseNote("Bb1") == 34, "note parse");
+        CHECK(parseNote("F0") == 29 && parseNote("A#0") == 34 && parseNote("Bb0") == 34 && parseNote("C-1") == 12 && parseNote("C3") == 60, "note parse");
+        CHECK(noteName(60) == "C3" && noteName(29) == "F0" && noteName(12) == "C-1", "note names (Logic octaves)");
     }
 
     if (failures == 0) std::printf("ALL TESTS PASSED\n");

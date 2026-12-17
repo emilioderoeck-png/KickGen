@@ -22,7 +22,7 @@ static juce::String formatValue(int p, float v)
 
 static juce::String noteLabel(int n)
 {
-    return juce::String(noteName(n)) + "  " + juce::String(midiToHz(n), 1) + " Hz";
+    return juce::String(noteName(n)) + " " + juce::String(juce::roundToInt(midiToHz(n))) + " Hz";
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout KickGenProcessor::createLayout()
@@ -128,7 +128,8 @@ void KickGenProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
     if (auditionRequests.exchange(0) > 0)
     {
-        engine.noteOn(60, 0.9f);
+        auditionNote = juce::roundToInt(raw[(size_t) pNote]->load());
+        engine.noteOn(auditionNote, 0.9f);
         auditionOffCountdown = (int) (0.35 * sr);
         hitCounter.fetch_add(1);
     }
@@ -153,7 +154,7 @@ void KickGenProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     if (auditionOffCountdown >= 0)
     {
         auditionOffCountdown -= n;
-        if (auditionOffCountdown < 0) engine.noteOff(60);
+        if (auditionOffCountdown < 0) engine.noteOff(auditionNote);
     }
 
     for (int ch = 1; ch < buffer.getNumChannels(); ++ch) buffer.copyFrom(ch, 0, buffer, 0, 0, n);

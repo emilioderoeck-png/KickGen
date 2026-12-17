@@ -20,7 +20,7 @@ namespace kg
 {
 
 constexpr double kTwoPi = 6.283185307179586;
-constexpr double kHeadroom = 0.5;   // -6 dB after the filters: a dense, saturated kick still has room before the clipper
+constexpr double kHeadroom = 0.4;   // -8 dB after the filters: a dense, saturated kick still has room before the clipper
 
 // Topology-preserving state-variable filter (Zavalishin), 12 dB/oct.
 struct Svf
@@ -71,7 +71,15 @@ public:
         relStartLevel = 0.0;
         fadeOut = -1.0;
         vel = std::clamp(velocity, 0.0f, 1.0f);
-        semisOffset = k.b(pFollowMidi) ? (double) (midiNote - 60) : 0.0;
+        // Follow MIDI: the kick lands exactly on the key played (notes outside C-1..B1 move by octaves into that range)
+        if (k.b(pFollowMidi))
+        {
+            int target = midiNote;
+            while (target > kMaxNote) target -= 12;
+            while (target < kMinNote) target += 12;
+            semisOffset = (double) (target - k.i(pNote));
+        }
+        else semisOffset = 0.0;
         rng.s = seed | 1u;
         hp1.reset(); hp2.reset(); lp1.reset(); lp2.reset(); clickF.reset(); sat.reset();
         lastAmp = 0.0;
@@ -99,7 +107,7 @@ public:
         pitchAmt = k[pPitchAmt];
         pitchTime = k[pPitchTime] * 0.001;
         pitchCurve = k[pPitchCurve];
-        snapSemis = k[pSnap] * 48.0;
+        snapSemis = k[pSnap] * 24.0;   // up to two octaves for ~2 ms, like the 808's attack shift
         wave = k.i(pWave);
         phase0 = k[pPhase] / 360.0;
         subLevel = k[pSubLevel];
@@ -121,11 +129,11 @@ public:
         lp1.set(k[pLowpass], 0.5412, fs); lp2.set(k[pLowpass], 1.3066, fs);
         switch (clickType)
         {
-            case 1: clickF.set(clickTone, 0.7, fs); break;     // noise: high-pass at tone
-            case 3: clickF.set(clickTone, 1.6, fs); break;     // beater: band-pass at tone
-            case 4: clickF.set(clickTone, 0.7, fs); break;     // snap: high-pass at tone
-            default: clickF.set(clickTone, 0.7, fs); break;
+            case 3: clickF.set(clickTone, 1.4, fs); break;     // beater: band-pass at tone
+            default: clickF.set(clickTone, 0.7, fs); break;    // noise: low-pass at tone, snap: high-pass at tone
         }
+        punchLevel = k[pPunch] * 2.0;   // 100 % = the 2nd harmonic at twice the body's level
+        punchDecay = k[pPunchDecay] * 0.001;
         velGain = 1.0 - k[pVelSens] * (1.0 - vel);
         outGain = std::pow(10.0, k[pLevel] / 20.0);
         clip = k.b(pOutClip);
@@ -172,10 +180,11 @@ public:
             // ---- pitch
             double semis = 0.0;
             if (t < pitchTime) semis += pitchAmt * std::pow(1.0 - t / pitchTime, pitchCurve);
-            semis += snapSemis * std::exp(-t / 0.0015);
+            semis += snapSemis * std::exp(-t / 0.002);
             double f = f0 * std::pow(2.0, semis / 12.0);
             if (f > nyq) f = nyq;
 
+            const double phase_prev = phase;
             const double ph = kTwoPi * (phase + phase0);
             const double s = std::sin(ph);
             double body;
@@ -205,7 +214,19 @@ public:
             if (clickType != 0 && clickLevel > 0.0 && t < clickLen * 4.0)
                 click = clickLevel * clickSample();
 
-            double x = body * amp + sub + click;
+            // ---- punch: the body's 2nd harmonic (same phase, so always in tune: 90-120 Hz for an F0..B0 kick),
+            // on its own short envelope. This is the knock you feel in the chest.
+            double punch = 0.0;
+            if (punchLevel > 0.0 && t < punchDecay * 6.0)
+            {
+                // fades in over ~10 ms so it lands as the sweep reaches the low end, not on top of the click
+                double env = std::exp(-t / punchDecay) * (1.0 - std::exp(-t / 0.014));
+                if (t < attack) env *= t / attack;
+                if (released) env *= relStartLevel > 1e-9 ? std::min(1.0, amp / relStartLevel) : 0.0;
+                punch = punchLevel * env * std::sin(2.0 * kTwoPi * phase_prev);
+            }
+
+            double x = body * amp + sub + punch + click;
 
             // ---- saturation, filters
             x = sat.process((float) x);
@@ -248,17 +269,18 @@ private:
         double lp, bp, hp;
         switch (clickType)
         {
-            case 1: // noise burst, high-passed at tone
+            case 1: // noise burst, low-passed at tone (the 909 way: dark noise, not fizz)
             {
-                const double env = std::exp(-t / (len * 0.35));
+                const double env = std::exp(-t / (len * 0.3));
                 clickF.tick(rng.bipolar(), lp, bp, hp);
-                return hp * env * 1.4;
+                return lp * env * 1.6;
             }
-            case 2: // tick: a few cycles of a sine at tone
+            case 2: // tick: one smooth pulse, as wide as half a cycle at tone, plus a tiny low-passed tail
             {
-                if (t >= len) return 0.0;
-                const double x = 1.0 - t / len;
-                return std::sin(kTwoPi * clickTone * t) * x * x * x;
+                const double w = 0.5 / clickTone;
+                double v = t < w ? std::sin(3.141592653589793 * t / w) : 0.0;
+                clickF.tick(v, lp, bp, hp);
+                return 0.6 * v + 0.4 * lp * std::exp(-t / (len * 0.25));
             }
             case 3: // beater: band-passed noise, a bit longer
             {
@@ -268,9 +290,9 @@ private:
             }
             case 4: // snap: very short sharp transient
             {
-                const double env = std::exp(-t / (len * 0.12));
+                const double env = std::exp(-t / (len * 0.1));
                 clickF.tick(rng.bipolar() * 0.5 + (t < 1.5 / fs ? 1.0 : 0.0), lp, bp, hp);
-                return hp * env * 2.0;
+                return hp * env * 1.2;
             }
             case 5: // thump: low-mid knock at tone / 16
             {
@@ -314,7 +336,7 @@ private:
 
     double f0 = 43.65, pitchAmt = 36, pitchTime = 0.06, pitchCurve = 3, snapSemis = 0;
     int wave = 0;
-    double phase0 = 0, subLevel = 0, subDecay = 0.5;
+    double phase0 = 0, subLevel = 0, subDecay = 0.5, punchLevel = 0, punchDecay = 0.06;
     double attack = 0, hold = 0, decay = 0.3, decayCurve = 2, sustain = 0, release = 0.2;
     int clickType = 0;
     double clickLevel = 0, clickTone = 4000, clickLen = 0.008;
@@ -384,8 +406,9 @@ private:
 
 // Renders one hit offline (for the waveform view, WAV export and tests). Holds the note for gateSeconds in Gate mode.
 inline std::vector<float> renderKick(const KickSettings& k, double fs, double maxSeconds = 4.0, float velocity = 1.0f,
-                                     double gateSeconds = 0.5, int note = 60)
+                                     double gateSeconds = 0.5, int note = -1)
 {
+    if (note < 0) note = k.i(pNote);   // preview: play the kick's own note
     KickEngine e;
     e.prepare(fs);
     e.setSettings(k);

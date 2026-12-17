@@ -96,7 +96,7 @@ private:
     kg::KickEngine engine;
     std::array<std::atomic<float>*, kg::NumParams> raw {};
     std::atomic<int> auditionRequests { 0 };
-    int auditionOffCountdown = -1;
+    int auditionOffCountdown = -1, auditionNote = 29;
     double sr = 48000.0;
 
     std::vector<LibraryEntry> entries;

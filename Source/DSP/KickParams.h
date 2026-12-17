@@ -18,7 +18,7 @@ enum P : int
     // pitch
     pNote, pFine, pFollowMidi, pPitchAmt, pPitchTime, pPitchCurve, pSnap,
     // body
-    pWave, pPhase, pSubLevel, pSubDecay,
+    pWave, pPhase, pPunch, pPunchDecay, pSubLevel, pSubDecay,
     // amp
     pAttack, pHold, pDecay, pDecayCurve, pSustain, pRelease, pTrigMode,
     // click
@@ -62,7 +62,7 @@ inline const std::vector<std::string>& trigNames()
     return n;
 }
 
-// MIDI note range the kick can be tuned to: C0 (16.4 Hz) to B2 (123.5 Hz), scientific pitch (C4 = 60 = middle C).
+// MIDI note range the kick can be tuned to: 16.4 Hz to 123.5 Hz, which Logic calls C-1 to B1 (middle C = C3 = MIDI 60).
 constexpr int kMinNote = 12;
 constexpr int kMaxNote = 47;
 
@@ -71,36 +71,38 @@ inline const std::array<ParamSpec, NumParams>& specs()
     static const std::array<ParamSpec, NumParams> s {{
         { "note",        "Note",         PType::Int,    (float) kMinNote, (float) kMaxNote, 29.0f, 0, "", {} },   // F1 = 43.65 Hz
         { "fine",        "Fine",         PType::Float, -100.0f, 100.0f,   0.0f,   0, "ct", {} },
-        { "followMidi",  "Follow MIDI",  PType::Bool,     0.0f,   1.0f,   0.0f,   0, "", {} },
-        { "pitchAmt",    "Pitch Amount", PType::Float,    0.0f,  60.0f,  36.0f,   0, "st", {} },
-        { "pitchTime",   "Pitch Time",   PType::Float,    3.0f, 500.0f,  60.0f,  60, "ms", {} },
-        { "pitchCurve",  "Pitch Curve",  PType::Float,    0.5f,   8.0f,   3.0f,   0, "", {} },
-        { "snap",        "Snap",         PType::Float,    0.0f,   1.0f,   0.3f,   0, "", {} },
+        { "followMidi",  "Follow MIDI",  PType::Bool,     0.0f,   1.0f,   1.0f,   0, "", {} },
+        { "pitchAmt",    "Pitch Amount", PType::Float,    0.0f,  48.0f,  26.0f,   0, "st", {} },
+        { "pitchTime",   "Pitch Time",   PType::Float,    3.0f, 500.0f,  50.0f,  60, "ms", {} },
+        { "pitchCurve",  "Pitch Curve",  PType::Float,    0.5f,   8.0f,   2.2f,   0, "", {} },
+        { "snap",        "Snap",         PType::Float,    0.0f,   1.0f,   0.15f,   0, "", {} },
 
         { "wave",        "Wave",         PType::Choice,   0.0f,   3.0f,   0.0f,   0, "", waveNames() },
         { "phase",       "Start Phase",  PType::Float,    0.0f,  90.0f,   0.0f,   0, "deg", {} },
+        { "punch",       "Punch",        PType::Float,    0.0f,   1.0f,   0.6f,   0, "", {} },
+        { "punchDecay",  "Punch Decay",  PType::Float,   10.0f, 200.0f,  50.0f,  50, "ms", {} },
         { "subLevel",    "Sub",          PType::Float,    0.0f,   1.0f,   0.0f,   0, "", {} },
         { "subDecay",    "Sub Decay",    PType::Float,   30.0f, 3000.0f, 500.0f, 400, "ms", {} },
 
         { "attack",      "Attack",       PType::Float,    0.0f,  20.0f,   0.3f,   3, "ms", {} },
-        { "hold",        "Hold",         PType::Float,    0.0f, 400.0f,  20.0f,  60, "ms", {} },
-        { "decay",       "Decay",        PType::Float,   10.0f, 3000.0f, 300.0f, 350, "ms", {} },
+        { "hold",        "Hold",         PType::Float,    0.0f, 400.0f,  25.0f,  60, "ms", {} },
+        { "decay",       "Decay",        PType::Float,   10.0f, 3000.0f, 230.0f, 350, "ms", {} },
         { "decayCurve",  "Decay Curve",  PType::Float,    0.5f,   6.0f,   2.0f,   0, "", {} },
-        { "sustain",     "Sustain",      PType::Float,    0.0f,   1.0f,   0.15f,  0, "", {} },
-        { "release",     "Release",      PType::Float,    5.0f, 3000.0f, 200.0f, 300, "ms", {} },
+        { "sustain",     "Sustain",      PType::Float,    0.0f,   1.0f,   0.0f,  0, "", {} },
+        { "release",     "Release",      PType::Float,    5.0f, 3000.0f,  40.0f, 300, "ms", {} },
         { "trigMode",    "Trigger",      PType::Choice,   0.0f,   1.0f,   0.0f,   0, "", trigNames() },
 
         { "clickType",   "Click",        PType::Choice,   0.0f,   5.0f,   2.0f,   0, "", clickNames() },
-        { "clickLevel",  "Click Level",  PType::Float,    0.0f,   1.0f,   0.35f,  0, "", {} },
-        { "clickTone",   "Click Tone",   PType::Float,  300.0f, 16000.0f, 4000.0f, 2500, "Hz", {} },
-        { "clickLength", "Click Length", PType::Float,    1.0f,  60.0f,   8.0f,  10, "ms", {} },
+        { "clickLevel",  "Click Level",  PType::Float,    0.0f,   1.0f,   0.2f,  0, "", {} },
+        { "clickTone",   "Click Tone",   PType::Float,  300.0f, 16000.0f, 3000.0f, 2500, "Hz", {} },
+        { "clickLength", "Click Length", PType::Float,    1.0f,  60.0f,   5.0f,  10, "ms", {} },
 
         { "satType",     "Saturation",   PType::Choice,   0.0f,   7.0f,   1.0f,   0, "", satNames() },
-        { "drive",       "Drive",        PType::Float,    0.0f,  36.0f,   6.0f,   0, "dB", {} },
+        { "drive",       "Drive",        PType::Float,    0.0f,  36.0f,   2.0f,   0, "dB", {} },
         { "satMix",      "Sat Mix",      PType::Float,    0.0f,   1.0f,   1.0f,   0, "", {} },
 
         { "lowpass",     "Low-pass",     PType::Float,  200.0f, 20000.0f, 20000.0f, 3000, "Hz", {} },
-        { "highpass",    "High-pass",    PType::Float,   10.0f, 250.0f,  20.0f,  40, "Hz", {} },
+        { "highpass",    "High-pass",    PType::Float,   10.0f, 250.0f,  28.0f,  40, "Hz", {} },
         { "velSens",     "Velocity",     PType::Float,    0.0f,   1.0f,   0.5f,   0, "", {} },
         { "level",       "Level",        PType::Float,  -24.0f,   6.0f,   0.0f,   0, "dB", {} },
         { "outClip",     "Clipper",      PType::Bool,     0.0f,   1.0f,   1.0f,   0, "", {} },
@@ -146,11 +148,12 @@ inline double midiToHz(double note) { return 440.0 * std::pow(2.0, (note - 69.0)
 
 inline double hzToMidi(double hz) { return 69.0 + 12.0 * std::log2(hz / 440.0); }
 
+// Note names as Logic shows them: middle C (MIDI 60) = C3, so 43.65 Hz (MIDI 29) = F0.
 inline std::string noteName(int midi)
 {
     static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     const int pc = ((midi % 12) + 12) % 12;
-    const int oct = midi / 12 - 1;
+    const int oct = (midi - pc) / 12 - 2;
     return std::string(names[pc]) + std::to_string(oct);
 }
 

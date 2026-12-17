@@ -82,7 +82,7 @@ public:
         g.setColour(Colours::textDim);
         juce::String info = juce::String(hz, 2) + " Hz   " + juce::String(juce::roundToInt(duration * 1000.0)) + " ms   peak "
                           + juce::String(juce::Decibels::gainToDecibels(peak, -60.0f), 1) + " dB";
-        if (settings.b(kg::pFollowMidi)) info += "   follows MIDI: middle C plays the set note";
+        if (settings.b(kg::pFollowMidi)) info += "   (preview note; MIDI plays the key you press)";
         g.drawText(info, getLocalBounds().reduced(16, 10).withTrimmedTop(32).removeFromTop(18), juce::Justification::topRight);
 
         g.setFont(juce::Font(juce::FontOptions(11.0f)));
@@ -142,12 +142,12 @@ private:
 
         // pitch sweep, log frequency, from the note (bottom of the plot) up to the start of the sweep
         const double pa = settings[kg::pPitchAmt], pt = settings[kg::pPitchTime] * 0.001, pc = settings[kg::pPitchCurve];
-        const double snap = settings[kg::pSnap] * 48.0;
+        const double snap = settings[kg::pSnap] * 24.0;
         const double top = std::max(1.0, pa + snap);
         for (int c = 0; c < cols; ++c)
         {
             const double t = (double) c / cols * duration;
-            double semis = (t < pt ? pa * std::pow(1.0 - t / pt, pc) : 0.0) + snap * std::exp(-t / 0.0015);
+            double semis = (t < pt ? pa * std::pow(1.0 - t / pt, pc) : 0.0) + snap * std::exp(-t / 0.002);
             const float y = plot.getBottom() - 6.0f - (float) (semis / top) * (plot.getHeight() - 18.0f);
             if (c == 0) pitchPath.startNewSubPath(plot.getX(), y); else pitchPath.lineTo(plot.getX() + (float) c, y);
         }

@@ -16,6 +16,11 @@ jobs:
           c++ -std=c++17 -O2 -ISource/DSP tests/test_kickgen.cpp -o /tmp/test_kickgen
           /tmp/test_kickgen
 
+      - name: Kick report
+        run: |
+          c++ -std=c++17 -O2 -ISource/DSP tests/analyse_kicks.cpp -o /tmp/analyse_kicks
+          /tmp/analyse_kicks
+
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
