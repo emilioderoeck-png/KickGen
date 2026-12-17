@@ -71,12 +71,16 @@ public:
         relStartLevel = 0.0;
         fadeOut = -1.0;
         vel = std::clamp(velocity, 0.0f, 1.0f);
-        // Follow MIDI: the kick lands exactly on the key played (notes outside C-1..B1 move by octaves into that range)
+        // Follow MIDI: the kick plays the key's note, in the octave where kicks live: E0..D#1 (41-78 Hz).
+        // Keys inside that octave play exactly; keys above or below move by whole octaves into it.
         if (k.b(pFollowMidi))
         {
             int target = midiNote;
-            while (target > kMaxNote) target -= 12;
-            while (target < kMinNote) target += 12;
+            if (target != k.i(pNote))   // the kick's own note (PLAY, previews) always plays as set
+            {
+                while (target > kFoldHigh) target -= 12;
+                while (target < kFoldLow) target += 12;
+            }
             semisOffset = (double) (target - k.i(pNote));
         }
         else semisOffset = 0.0;

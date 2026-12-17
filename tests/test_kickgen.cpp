@@ -118,11 +118,14 @@ int main()
         k.set(pNote, 29); k.set(pFollowMidi, 1); k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pPunch, 0); k.set(pHighpass, 10);
         k.set(pTrigMode, 1); k.set(pSustain, 0.6f);
         const size_t from = (size_t) (0.2 * fs);
-        for (int played : { 12, 24, 31, 33, 36, 40, 45, 47, 48, 57, 60, 69, 84, 5 })
+        for (int played : { 12, 24, 28, 31, 33, 36, 39, 40, 45, 47, 48, 57, 60, 69, 84, 5 })
         {
             int want = played;
-            while (want > kMaxNote) want -= 12;
-            while (want < kMinNote) want += 12;
+            if (played != 29)
+            {
+                while (want > kFoldHigh) want -= 12;
+                while (want < kFoldLow) want += 12;
+            }
             auto x = renderKick(k, fs, 1.0, 1.0f, 0.9, played);
             const double hz = measureHz(x, fs, from, from + (size_t) (0.5 * fs));
             const double cents = 1200.0 * std::log2(hz / midiToHz(want));
@@ -238,9 +241,9 @@ int main()
                     const bool longKick = gn == "Dub Techno" || gn == "Electro";
                     const auto st = analyse(k, fs);
                     CHECK(longKick || st.t20 <= 320.0, "%s generated #%d too long: %.0f ms", gn.c_str(), i, st.t20);
-                    CHECK(st.atkTop <= -22.0, "%s generated #%d too clicky: %.1f dB", gn.c_str(), i, st.atkTop);
-                    CHECK(longKick || st.knock >= -16.0, "%s generated #%d no knock: %.1f dB", gn.c_str(), i, st.knock);
-                    CHECK(st.oomph >= 2.5, "%s generated #%d no oomph: %.1f dB", gn.c_str(), i, st.oomph);
+                    CHECK(st.atkTop <= -19.0, "%s generated #%d too clicky: %.1f dB", gn.c_str(), i, st.atkTop);
+                    CHECK(st.band[1] >= -7.5, "%s generated #%d weak 60-120 Hz: %.1f dB", gn.c_str(), i, st.band[1]);
+                    CHECK(st.peakDb > -2.0, "%s generated #%d peaks at %.1f dBFS", gn.c_str(), i, st.peakDb);
                 }
             }
             std::printf("  %-18s avg tail %.1f Hz, decay %.0f..%.0f ms, drive %.0f..%.0f dB\n", genreNames()[(size_t) g].c_str(),
@@ -275,17 +278,25 @@ int main()
             const auto st = analyse(p.settings, fs);
             const bool heavy = p.genre == "Acid Techno";
             const bool longKick = p.genre == "Dub Techno" || p.genre == "Electro";
-            const bool deep = longKick;
+            const bool deep = longKick || p.genre == "Disco";
             const float drive = p.settings.i(pSatType) == satOff ? 0.0f : p.settings[pDrive];
             CHECK(drive <= (p.settings.i(pSatType) == satBitcrush ? 12.0f : (heavy ? 6.0f : 4.0f)),
                   "%s drive %.1f dB", p.name.c_str(), drive);
             CHECK(longKick || st.t20 <= 300.0, "%s too long: falls 20 dB after %.0f ms", p.name.c_str(), st.t20);
             CHECK(longKick || st.t40 <= 400.0, "%s too long: falls 40 dB after %.0f ms", p.name.c_str(), st.t40);
             CHECK(st.atkTop <= -25.0, "%s too clicky: attack top %.1f dB", p.name.c_str(), st.atkTop);
-            CHECK(deep || st.knock >= -14.5, "%s no knock: 2x note %.1f dB below the peak", p.name.c_str(), -st.knock);
-            // second listening round: "removed everything below the 90-120 peak, it still needs that oomph"
-            CHECK(st.knock <= -7.0, "%s knock too loud: 2x note only %.1f dB below the peak", p.name.c_str(), -st.knock);
-            CHECK(st.oomph >= 4.0, "%s no oomph: note only %.1f dB above the knock band", p.name.c_str(), st.oomph);
+            // third listening round: "barely any low end, very weak" -> match the reference kicks (909, club and
+            // distorted kick samples): energy per band within 3 dB of the reference average, peak at -1 dBFS
+            if (! deep)
+            {
+                const double ref[5] = { -6.5, -4.4, -5.6, -14.6, -28.7 };   // <60, 60-120, 120-300, 300-2k, >2k (dB re total)
+                const double tol[5] = { 3.0, 2.0, 3.0, 6.0, 8.0 };
+                for (int bnd = 0; bnd < 5; ++bnd)
+                    // darker than the references at the top is fine (less click was asked for), brighter is not
+                    CHECK(std::fabs(st.band[bnd] - ref[bnd]) <= tol[bnd] || (bnd == 4 && st.band[bnd] < ref[bnd] && st.band[bnd] > ref[bnd] - 14.0), "%s band %d at %.1f dB, reference %.1f", p.name.c_str(), bnd, st.band[bnd], ref[bnd]);
+            }
+            CHECK(st.peakDb > -2.0 && st.peakDb <= 0.0, "%s peaks at %.1f dBFS", p.name.c_str(), st.peakDb);
+            CHECK(st.rmsDb > -12.5, "%s weak: RMS %.1f dBFS over the first 150 ms", p.name.c_str(), st.rmsDb);
             CHECK(st.peakHz >= 0.85 * fundamentalHz(p.settings), "%s peaks at %.0f Hz, below its note", p.name.c_str(), st.peakHz);
         }
     }

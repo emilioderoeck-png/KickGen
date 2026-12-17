@@ -7,7 +7,12 @@
 namespace kg
 {
 
-struct KickStats { double t20, t40, top, mid, peakDb, peakHz, punch, knock, atkTop, oomph; };
+struct KickStats
+{
+    double t20, t40, top, mid, peakDb, peakHz, punch, knock, atkTop, oomph;
+    double rmsDb;                 // RMS of the first 150 ms, dBFS (how loud it hits)
+    double band[5];               // share of energy (dB re total) below 60 Hz, 60-120, 120-300, 300-2k, above 2k
+};
 
 // magnitude spectrum (dB) of the first 400 ms at 20..300 Hz, Hann windowed
 static std::vector<double> lowSpectrum(const std::vector<float>& x, double fs, std::vector<double>& freqs)
@@ -47,9 +52,16 @@ static double bandEnergy(const std::vector<float>& x, double fs, double hpHz, do
     return e + 1e-20;
 }
 
+static KickStats analyseSamples(const std::vector<float>& x, double fs, double f0);
+
 static KickStats analyse(const KickSettings& k, double fs)
 {
-    const auto x = renderKick(k, fs, 4.0);
+    return analyseSamples(renderKick(k, fs, 4.0), fs, fundamentalHz(k));
+}
+
+// f0 <= 0: take the strongest low frequency as the note (for samples)
+static KickStats analyseSamples(const std::vector<float>& x, double fs, double f0)
+{
     KickStats s {};
     const int win = (int) (0.005 * fs);
     std::vector<double> env;
@@ -83,7 +95,7 @@ static KickStats analyse(const KickSettings& k, double fs)
     for (size_t i = 0; i < sp.size(); ++i) if (fr[i] >= 90 && fr[i] <= 120) bandMax = std::max(bandMax, sp[i]);
     s.punch = bandMax - sp[best];
     // knock: strongest level around twice the note (the 2nd harmonic region, 90-120 Hz for an F#0..A#0 kick)
-    const double f0 = fundamentalHz(k);
+    if (f0 <= 0.0) f0 = s.peakHz;
     double knockMax = -1e9;
     for (size_t i = 0; i < sp.size(); ++i) if (fr[i] >= 1.8 * f0 && fr[i] <= 2.3 * f0) knockMax = std::max(knockMax, sp[i]);
     s.knock = knockMax - sp[best];
@@ -93,6 +105,14 @@ static KickStats analyse(const KickSettings& k, double fs)
     s.atkTop = 10.0 * std::log10(bandEnergy(a30, fs, 2000, 0) / bandEnergy(a150, fs, 0, 150));
     // oomph: energy at and below the note (up to 1.4x) against the knock band (1.6x..2.6x the note), whole kick
     s.oomph = 10.0 * std::log10(bandEnergy(x, fs, 0, 1.4 * f0) / bandEnergy(x, fs, 1.6 * f0, 2.6 * f0));
+    {
+        const size_t n150 = std::min(x.size(), (size_t) (0.15 * fs));
+        double e = 0; for (size_t i = 0; i < n150; ++i) e += (double) x[i] * x[i];
+        s.rmsDb = 10.0 * std::log10(e / (double) std::max<size_t>(n150, 1) + 1e-20);
+        const double tot = bandEnergy(x, fs, 0, 0);
+        const double edges[6] = { 0, 60, 120, 300, 2000, 0 };
+        for (int b = 0; b < 5; ++b) s.band[b] = 10.0 * std::log10(bandEnergy(x, fs, edges[b], edges[b + 1]) / tot);
+    }
     float pk = 0; for (float v : x) pk = std::max(pk, std::fabs(v));
     s.peakDb = 20.0 * std::log10(pk + 1e-9);
     return s;

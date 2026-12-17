@@ -14,15 +14,15 @@
 // Any key left out keeps the parameter's default. Names with spaces use '-' in place of the space (Hard-Clip).
 // Notes use Logic's octave numbers (middle C = C3): F0 = 43.65 Hz, A0 = 55 Hz, C1 = 65.4 Hz.
 //
-// How these kicks are designed (v1.2, after two listening rounds):
-//   * Fundamental F0..A#0 (44-58 Hz) for house and techno, up to C#1 for disco, garage and drum & bass. With the
-//     MIDI note switch on, the key you play replaces the note anyway.
-//   * The fundamental carries the weight ("oomph"): 38+ ms hold, 240-300 ms decay and a sub layer on house/techno kicks;
-//     the pitch sweep (18-30 semitones, 30-70 ms) lands quickly (curve >= 2.3) so its energy ends up on the note.
-//   * PUNCH (the body's 2nd harmonic) is a bump on top, not a replacement: each kick's PUNCH was tuned so the region
-//     around twice the note sits ~10 dB under the fundamental peak (12 dB for dub and electro).
-//   * Click is seasoning: level 0.1-0.25, tone 2-4 kHz, 2-6 ms, low-passed (909 style).
-//   * Saturation: 0-3 dB on most kicks, up to 5 dB for acid techno; Crushed Acid is the one bitcrushed kick.
+// How these kicks are designed (v1.3, after three listening rounds):
+//   The kicks are fitted to real reference kicks. 26 commercial-style kick samples (909s, club house kicks, distorted
+//   techno kicks, a Linn kick) were measured with tests/analyse_wav.cpp: on average their energy sits
+//   <60 Hz -6.5 dB, 60-120 Hz -4.4 dB, 120-300 Hz -5.6 dB, 300 Hz-2 kHz -14.6 dB, >2 kHz -28.7 dB (share of the total),
+//   they fall 20 dB in ~200 ms and peak at 0 dBFS. Every kick below started from its hand design and was then fitted
+//   (pitch sweep, punch, sub, hold, decay, click, drive, low-pass, note) to that balance (house/techno), a slightly
+//   shorter one (minimal, trance, garage, drum & bass), a brighter one (disco) or a darker, longer one (dub, electro).
+//   Notes sit at G0..C#1 (49-69 Hz). LEVEL makes every kick peak at -1 dBFS.
+//   Click stays a little darker than the references (less fizz), drive stays at 0-4 dB (6 for acid techno).
 // tests/analyse_kicks.cpp measures all of this; tests/test_kickgen.cpp fails the build when a kick drifts away.
 
 #include "KickParams.h"
@@ -57,116 +57,116 @@ inline const char* const* factoryLines(int& count)
 {
     static const char* const lines[] = {
         // ---------------- Deep House
-        "Deep House|Velvet Floor|n=G0 pa=22 pt=65 pc=2.3 sn=0.08 pu=0.34 pdc=60 sub=0.3 sd=325 a=0.5 h=38 d=260 dc=2.1 s=0 r=40 ck=Beater cl=0.12 ct=2200 clen=6 sat=Tape dr=1.5 lp=9000 hp=28",
-        "Deep House|Basement Warmth|n=F#0 pa=22 pt=65 pc=2.3 sn=0.08 w=Warm pu=0.2 pdc=60 sub=0.3 sd=325 a=0.5 h=38 d=260 dc=2.1 s=0 r=40 ck=Thump cl=0.15 ct=2600 clen=6 sat=Tube dr=2 lp=9000 hp=28",
-        "Deep House|Late Night Round|n=F0 pa=22 pt=65 pc=2.3 sn=0.08 pu=0.08 pdc=60 sub=0.3 sd=375 a=0.5 h=38 d=300 dc=2.1 s=0 r=40 ck=Noise cl=0.08 ct=2500 clen=6 sat=Off dr=1.5 lp=9000 hp=28",
-        "Deep House|Chicago Deep|n=A0 pa=24 pt=55 pc=2.3 sn=0.08 w=Triangle pu=0.63 pdc=60 sub=0.3 sd=320 a=0.5 h=38 d=240 dc=2.1 s=0 r=40 ck=Tick cl=0.15 ct=2500 clen=6 sat=Tape dr=2.5 lp=11000 hp=28",
-        "Deep House|Soft Pillow|n=F#0 pa=20 pt=75 pc=2.3 sn=0.03 pu=0 pdc=60 sub=0.3 sd=350 a=1.5 h=38 d=280 dc=2.1 s=0 r=40 ck=Off cl=0.12 ct=2200 clen=6 sat=Off dr=1.5 lp=6000 hp=28",
-        "Deep House|Sunday Groove|n=G#0 pa=22 pt=65 pc=2.3 sn=0.08 pu=0 pdc=60 sub=0.3 sd=320 a=0.5 h=38 d=240 dc=2.1 s=0 r=40 ck=Beater cl=0.15 ct=2200 clen=6 sat=Tube dr=2 lp=9000 hp=28",
+        "Deep House|Velvet Floor|n=A#0 a=0.5 ck=Beater cl=0.22 clen=6 ct=4500 d=235 dc=2 dr=3.75 fi=0 h=42.1 hp=28 lp=13458 lv=3.79 mx=1 pa=28.5 pc=1.58 pdc=60 ph=0 pt=98.8 pu=0.406 r=40 s=0 sat=Tape sd=325 sn=0.174 sub=0.238 tm=One-shot w=Sine",
+        "Deep House|Basement Warmth|n=A0 a=0.5 ck=Thump cl=0.136 clen=6 ct=2600 d=235 dc=2.1 dr=3.88 fi=0 h=25.8 hp=28 lp=9000 lv=4.07 mx=1 pa=30.1 pc=1.72 pdc=60 ph=0 pt=98.8 pu=0.5 r=40 s=0 sat=Tube sd=325 sn=0.118 sub=0.5 tm=One-shot w=Warm",
+        "Deep House|Late Night Round|n=G#0 a=0.5 ck=Noise cl=0.22 clen=6 ct=4500 d=271 dc=2.7 dr=1.5 fi=0 h=5 hp=28 lp=13458 lv=6.36 mx=1 pa=25.2 pc=1.34 pdc=60 ph=0 pt=65 pu=0.174 r=40 s=0 sat=Off sd=375 sn=0.268 sub=0 tm=One-shot w=Sine",
+        "Deep House|Chicago Deep|n=B0 a=0.5 ck=Tick cl=0.206 clen=6 ct=2500 d=240 dc=2.1 dr=4 fi=0 h=38 hp=28 lp=11000 lv=3.22 mx=1 pa=36 pc=2.88 pdc=60 ph=0 pt=96.1 pu=0.63 r=40 s=0 sat=Tape sd=320 sn=0.174 sub=0.5 tm=One-shot w=Triangle",
+        "Deep House|Soft Pillow|n=A0 a=1.5 ck=Beater cl=0.215 clen=6 ct=3923 d=280 dc=1.7 dr=1.5 fi=0 h=5 hp=28 lp=9922 lv=5.07 mx=1 pa=26.5 pc=3.16 pdc=60 ph=0 pt=131 pu=0.312 r=40 s=0 sat=Off sd=350 sn=0.143 sub=0.05 tm=One-shot w=Sine",
+        "Deep House|Sunday Groove|n=A0 a=0.5 ck=Beater cl=0.22 clen=6 ct=4500 d=240 dc=1.9 dr=0.5 fi=0 h=21.8 hp=28 lp=13458 lv=6.02 mx=1 pa=28.5 pc=2.59 pdc=60 ph=0 pt=114 pu=0 r=40 s=0 sat=Tube sd=320 sn=0.249 sub=0 tm=One-shot w=Sine",
 
         // ---------------- Progressive House
-        "Progressive House|Arena Punch|n=A0 pa=26 pt=50 pc=2.3 sn=0.15 pu=0.7 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=30 ck=Tick cl=0.18 ct=3200 clen=4 sat=Soft dr=2 lp=14000 hp=30",
-        "Progressive House|Big Room Lite|n=A#0 pa=28 pt=50 pc=2.3 sn=0.2 pu=0.27 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=30 ck=Snap cl=0.15 ct=4500 clen=4 sat=Hard-Clip dr=1.5 lp=14000 hp=30",
-        "Progressive House|Melodic Drive|n=G0 pa=24 pt=55 pc=2.3 sn=0.15 pu=0.28 pdc=60 sub=0.3 sd=312 a=0 h=38 d=250 dc=2.1 s=0 r=30 ck=Tick cl=0.14 ct=3200 clen=4 sat=Soft dr=2 lp=14000 hp=30",
-        "Progressive House|Sunrise Kick|n=G#0 pa=26 pt=45 pc=2.3 sn=0.15 pu=0.28 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=30 ck=Noise cl=0.15 ct=3500 clen=4 sat=Tube dr=2 lp=14000 hp=30",
-        "Progressive House|Festival Tight|n=B0 pa=28 pt=40 pc=2.4 sn=0.2 pu=0.7 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=30 ck=Beater cl=0.2 ct=3000 clen=4 sat=Soft dr=3 lp=14000 hp=30",
-        "Progressive House|Deep Prog|n=F#0 pa=24 pt=60 pc=2.3 sn=0.15 pu=0.32 pdc=60 sub=0.3 sd=320 a=0 h=38 d=250 dc=2.1 s=0 r=30 ck=Tick cl=0.12 ct=3200 clen=4 sat=Tape dr=2 lp=14000 hp=30",
+        "Progressive House|Arena Punch|n=B0 a=0 ck=Tick cl=0.22 clen=4 ct=3200 d=160 dc=2.3 dr=3.88 fi=0 h=5 hp=30 lp=15482 lv=2.3 mx=1 pa=36 pc=2.59 pdc=60 ph=0 pt=32.9 pu=0.7 r=30 s=0 sat=Soft sd=300 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Progressive House|Big Room Lite|n=B0 a=0 ck=Snap cl=0.178 clen=4 ct=4500 d=217 dc=2.2 dr=3.75 fi=0 h=5 hp=30 lp=15482 lv=2.32 mx=1 pa=36 pc=2.73 pdc=60 ph=0 pt=50 pu=0.5 r=30 s=0 sat=Hard-Clip sd=300 sn=0.3 sub=0.331 tm=One-shot w=Sine",
+        "Progressive House|Melodic Drive|n=C1 a=0 ck=Tick cl=0.181 clen=4 ct=3200 d=204 dc=2.4 dr=3.88 fi=0 h=5 hp=30 lp=14000 lv=2.67 mx=1 pa=36 pc=2.16 pdc=60 ph=0 pt=36.2 pu=0.5 r=30 s=0 sat=Soft sd=312 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Progressive House|Sunrise Kick|n=B0 a=0 ck=Noise cl=0.123 clen=4 ct=3662 d=240 dc=2.1 dr=3.88 fi=0 h=29.9 hp=30 lp=14000 lv=4.48 mx=1 pa=36 pc=2.59 pdc=60 ph=0 pt=78.7 pu=0.5 r=30 s=0 sat=Tube sd=300 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Progressive House|Festival Tight|n=B0 a=0 ck=Beater cl=0.22 clen=4 ct=4500 d=240 dc=1.9 dr=3.75 fi=0 h=13.6 hp=30 lp=17120 lv=2.84 mx=1 pa=32.8 pc=2.69 pdc=60 ph=0 pt=34.8 pu=0.7 r=30 s=0 sat=Soft sd=300 sn=0.256 sub=0.0188 tm=One-shot w=Sine",
+        "Progressive House|Deep Prog|n=A0 a=0 ck=Tick cl=0.22 clen=4 ct=2988 d=250 dc=2.2 dr=3.88 fi=0 h=21.8 hp=30 lp=15482 lv=3.36 mx=1 pa=30.5 pc=1.72 pdc=60 ph=0 pt=105 pu=0.5 r=30 s=0 sat=Tape sd=320 sn=0.131 sub=0.5 tm=One-shot w=Sine",
 
         // ---------------- Acid House
-        "Acid House|909 Classic|n=A0 pa=24 pt=45 pc=2.3 sn=0.12 pu=0.24 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Noise cl=0.2 ct=3000 clen=7 sat=Tube dr=2 lp=11000 hp=30",
-        "Acid House|Warehouse 88|n=G#0 pa=24 pt=45 pc=2.3 sn=0.12 pu=0.47 pdc=60 sub=0.3 sd=325 a=0 h=38 d=260 dc=2.1 s=0 r=40 ck=Noise cl=0.18 ct=3000 clen=7 sat=Overdrive dr=2.5 lp=9000 hp=30",
-        "Acid House|Jack Kick|n=A#0 pa=26 pt=40 pc=2.3 sn=0.12 pu=0.32 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Snap cl=0.15 ct=4000 clen=7 sat=Tube dr=2.5 lp=11000 hp=30",
-        "Acid House|Future Thump|n=G0 pa=24 pt=45 pc=2.3 sn=0.12 w=Warm pu=0.7 pdc=60 sub=0.3 sd=338 a=0 h=38 d=270 dc=2.1 s=0 r=40 ck=Thump cl=0.18 ct=2800 clen=7 sat=Tape dr=2 lp=8000 hp=30",
-        "Acid House|Squelch Partner|n=A0 pa=24 pt=45 pc=2.3 sn=0.12 pu=0.3 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Noise cl=0.2 ct=3500 clen=7 sat=Soft dr=2.5 lp=11000 hp=30",
-        "Acid House|Rave Tape|n=B0 pa=24 pt=45 pc=2.3 sn=0.12 pu=0.53 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Noise cl=0.2 ct=2500 clen=7 sat=Tape dr=3 lp=9000 hp=30",
+        "Acid House|909 Classic|n=C1 a=0 ck=Noise cl=0.165 clen=7 ct=2280 d=240 dc=2.5 dr=3.88 fi=0 h=9.56 hp=30 lp=11000 lv=4.25 mx=1 pa=36 pc=1.87 pdc=60 ph=0 pt=39.1 pu=0.5 r=40 s=0 sat=Tube sd=300 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Acid House|Warehouse 88|n=B0 a=0 ck=Noise cl=0.22 clen=7 ct=4500 d=260 dc=2.1 dr=4 fi=0 h=21.8 hp=30 lp=11006 lv=3.43 mx=1 pa=30.5 pc=1.72 pdc=60 ph=0 pt=78.7 pu=0.5 r=40 s=0 sat=Overdrive sd=325 sn=0.289 sub=0.5 tm=One-shot w=Sine",
+        "Acid House|Jack Kick|n=B0 a=0 ck=Snap cl=0.15 clen=7 ct=4201 d=217 dc=2.1 dr=4 fi=0 h=29.9 hp=30 lp=12164 lv=4.46 mx=1 pa=36 pc=2.3 pdc=60 ph=0 pt=69.9 pu=0.5 r=40 s=0 sat=Tube sd=300 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Acid House|Future Thump|n=A#0 a=0 ck=Thump cl=0.166 clen=7 ct=2800 d=270 dc=2.4 dr=3.88 fi=0 h=17.7 hp=30 lp=8847 lv=1.8 mx=1 pa=28.9 pc=2.16 pdc=60 ph=0 pt=90.4 pu=0.7 r=40 s=0 sat=Tape sd=338 sn=0.075 sub=0.425 tm=One-shot w=Warm",
+        "Acid House|Squelch Partner|n=B0 a=0 ck=Noise cl=0.22 clen=7 ct=4500 d=240 dc=2.4 dr=4 fi=0 h=17.7 hp=30 lp=12164 lv=2.83 mx=1 pa=36 pc=3.16 pdc=60 ph=0 pt=78.7 pu=0.5 r=40 s=0 sat=Soft sd=300 sn=0.251 sub=0.5 tm=One-shot w=Sine",
+        "Acid House|Rave Tape|n=B0 a=0 ck=Noise cl=0.22 clen=7 ct=3524 d=240 dc=2.2 dr=3.75 fi=0 h=25.8 hp=30 lp=9952 lv=2.66 mx=1 pa=36 pc=2.73 pdc=60 ph=0 pt=78.7 pu=0.53 r=40 s=0 sat=Tape sd=300 sn=0.232 sub=0.5 tm=One-shot w=Sine",
 
         // ---------------- Acid Techno
-        "Acid Techno|Stomp 303|n=G0 pa=26 pt=45 pc=2.3 sn=0.15 pu=0.38 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Noise cl=0.16 ct=3000 clen=6 sat=Overdrive dr=4 lp=10000 hp=32",
-        "Acid Techno|Hard Floor|n=A0 pa=28 pt=40 pc=2.3 sn=0.15 pu=0.46 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Snap cl=0.15 ct=3000 clen=6 sat=Hard-Clip dr=4 lp=10000 hp=32",
-        "Acid Techno|Rusty Pipe|n=F#0 pa=26 pt=45 pc=2.3 sn=0.15 w=Warm pu=0.56 pdc=60 sub=0.3 sd=325 a=0 h=38 d=260 dc=2.1 s=0 r=40 ck=Beater cl=0.12 ct=2500 clen=6 sat=Tube dr=4 lp=8000 hp=32",
-        "Acid Techno|Squat Party|n=G#0 pa=26 pt=38 pc=2.3 sn=0.15 pu=0.52 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Noise cl=0.16 ct=3000 clen=6 sat=Tube dr=5 lp=10000 hp=32",
-        "Acid Techno|Distort Daddy|n=F0 pa=26 pt=45 pc=2.3 sn=0.15 pu=0.7 pdc=60 sub=0.3 sd=350 a=0 h=38 d=280 dc=2.1 s=0 r=40 ck=Thump cl=0.18 ct=3000 clen=6 sat=Overdrive dr=5 lp=8000 hp=32",
-        "Acid Techno|Crushed Acid|n=A#0 pa=26 pt=45 pc=2.3 sn=0.15 pu=0.45 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Tick cl=0.15 ct=3000 clen=6 sat=Bitcrush dr=10 mx=0.35 lp=10000 hp=32",
+        "Acid Techno|Stomp 303|n=A#0 a=0 ck=Noise cl=0.206 clen=6 ct=3948 d=196 dc=2.2 dr=6 fi=0 h=29.9 hp=32 lp=11058 lv=3.17 mx=1 pa=32.5 pc=1.87 pdc=60 ph=0 pt=78.7 pu=0.5 r=40 s=0 sat=Overdrive sd=300 sn=0.225 sub=0.5 tm=One-shot w=Sine",
+        "Acid Techno|Hard Floor|n=B0 a=0 ck=Snap cl=0.205 clen=6 ct=3442 d=240 dc=2.5 dr=6 fi=0 h=17.7 hp=32 lp=14953 lv=1.61 mx=1 pa=29.6 pc=1.73 pdc=60 ph=0 pt=69.9 pu=0.5 r=40 s=0 sat=Hard-Clip sd=300 sn=0.075 sub=0.5 tm=One-shot w=Sine",
+        "Acid Techno|Rusty Pipe|n=A0 a=0 ck=Beater cl=0.189 clen=6 ct=2678 d=260 dc=2.6 dr=5.5 fi=0 h=13.6 hp=32 lp=8000 lv=3.76 mx=1 pa=30.9 pc=2.16 pdc=60 ph=0 pt=78.7 pu=0.56 r=40 s=0 sat=Tube sd=325 sn=0.0938 sub=0.175 tm=One-shot w=Warm",
+        "Acid Techno|Squat Party|n=B0 a=0 ck=Noise cl=0.22 clen=6 ct=3213 d=240 dc=2.2 dr=6 fi=0 h=21.8 hp=32 lp=10000 lv=4.38 mx=1 pa=32.5 pc=1.72 pdc=60 ph=0 pt=66.4 pu=0.52 r=40 s=0 sat=Tube sd=300 sn=0.131 sub=0.5 tm=One-shot w=Sine",
+        "Acid Techno|Distort Daddy|n=A#0 a=0 ck=Thump cl=0.18 clen=6 ct=3000 d=187 dc=2.5 dr=6 fi=0 h=21.8 hp=32 lp=8847 lv=2.77 mx=1 pa=32.5 pc=2.59 pdc=60 ph=0 pt=78.7 pu=0.7 r=40 s=0 sat=Overdrive sd=350 sn=0.263 sub=0.5 tm=One-shot w=Sine",
+        "Acid Techno|Crushed Acid|n=C1 a=0 ck=Tick cl=0.22 clen=6 ct=1855 d=240 dc=2.3 dr=6 fi=0 h=5 hp=32 lp=20000 lv=4.25 mx=0.35 pa=36 pc=3.02 pdc=60 ph=0 pt=19.5 pu=0.469 r=40 s=0 sat=Bitcrush sd=300 sn=0.3 sub=0.05 tm=One-shot w=Sine",
 
         // ---------------- Minimal Techno
-        "Minimal Techno|Micro Click|n=A0 pa=22 pt=35 pc=2.4 sn=0.15 pu=0 pdc=60 sub=0.22 sd=216 a=0 h=18 d=180 dc=2.8 s=0 r=25 ck=Tick cl=0.2 ct=3500 clen=3 sat=Off dr=0 lp=13000 hp=35",
-        "Minimal Techno|Dry Pulse|n=G0 pa=22 pt=40 pc=2.4 sn=0.15 pu=0 pdc=60 sub=0.22 sd=240 a=0 h=18 d=200 dc=2.8 s=0 r=25 ck=Tick cl=0.15 ct=3000 clen=3 sat=Off dr=0 lp=13000 hp=35",
-        "Minimal Techno|Plastic Kick|n=A#0 pa=22 pt=35 pc=2.4 sn=0.15 w=Triangle pu=0.03 pdc=60 sub=0.22 sd=200 a=0 h=18 d=160 dc=2.8 s=0 r=25 ck=Snap cl=0.15 ct=5000 clen=3 sat=Soft dr=1.5 lp=13000 hp=35",
-        "Minimal Techno|Berlin Minimal|n=G#0 pa=22 pt=40 pc=2.4 sn=0.15 pu=0.11 pdc=60 sub=0.22 sd=252 a=0 h=18 d=210 dc=2.8 s=0 r=25 ck=Noise cl=0.12 ct=4000 clen=3 sat=Tape dr=1.5 lp=11000 hp=35",
-        "Minimal Techno|Tick Tock|n=B0 pa=24 pt=30 pc=2.4 sn=0.2 pu=0.03 pdc=60 sub=0.22 sd=200 a=0 h=18 d=140 dc=2.8 s=0 r=25 ck=Tick cl=0.25 ct=4000 clen=2 sat=Off dr=0 lp=13000 hp=35",
-        "Minimal Techno|Rubber Floor|n=F#0 pa=22 pt=35 pc=2.4 sn=0.15 w=Warm pu=0 pdc=60 sub=0.22 sd=252 a=0 h=18 d=210 dc=2.8 s=0 r=25 ck=Thump cl=0.15 ct=3000 clen=3 sat=Tube dr=2 lp=13000 hp=35",
+        "Minimal Techno|Micro Click|n=B0 a=0 ck=Tick cl=0.22 clen=3 ct=2021 d=147 dc=3 dr=0 fi=0 h=5 hp=35 lp=16355 lv=6.39 mx=1 pa=28.5 pc=2.11 pdc=60 ph=0 pt=26.5 pu=0 r=25 s=0 sat=Off sd=216 sn=0.3 sub=0 tm=One-shot w=Sine",
+        "Minimal Techno|Dry Pulse|n=A0 a=0 ck=Tick cl=0.22 clen=3 ct=1987 d=181 dc=3 dr=0 fi=0 h=5 hp=35 lp=16355 lv=6.33 mx=1 pa=28.5 pc=3.12 pdc=60 ph=0 pt=69.9 pu=0.0312 r=25 s=0 sat=Off sd=240 sn=0.3 sub=0 tm=One-shot w=Sine",
+        "Minimal Techno|Plastic Kick|n=B0 a=0 ck=Snap cl=0.22 clen=3 ct=2695 d=118 dc=3 dr=3.75 fi=0 h=5 hp=35 lp=20000 lv=6.57 mx=1 pa=28.5 pc=1.97 pdc=60 ph=0 pt=26.5 pu=0 r=25 s=0 sat=Soft sd=200 sn=0.0938 sub=0 tm=One-shot w=Triangle",
+        "Minimal Techno|Berlin Minimal|n=B0 a=0 ck=Noise cl=0.134 clen=3 ct=4500 d=155 dc=2.9 dr=3.75 fi=0 h=9.06 hp=35 lp=12164 lv=2.89 mx=1 pa=35 pc=1.83 pdc=60 ph=0 pt=40 pu=0.5 r=25 s=0 sat=Tape sd=252 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Minimal Techno|Tick Tock|n=C1 a=0 ck=Tick cl=0.25 clen=2 ct=2013 d=100 dc=3 dr=0 fi=0 h=5 hp=35 lp=14376 lv=6.73 mx=1 pa=36 pc=3.26 pdc=60 ph=0 pt=15 pu=0.28 r=25 s=0 sat=Off sd=200 sn=0.3 sub=0 tm=One-shot w=Sine",
+        "Minimal Techno|Rubber Floor|n=A#0 a=0 ck=Thump cl=0.15 clen=3 ct=3923 d=210 dc=3 dr=3.88 fi=0 h=5 hp=35 lp=13000 lv=4.68 mx=1 pa=30.1 pc=1.83 pdc=60 ph=0 pt=61.2 pu=0.125 r=25 s=0 sat=Tube sd=252 sn=0.262 sub=0.407 tm=One-shot w=Warm",
 
         // ---------------- Dub Techno
-        "Dub Techno|Deep Channel|n=F0 pa=20 pt=70 pc=2.3 sn=0.05 pu=0.16 pdc=60 sub=0.3 sd=500 a=1 h=38 d=340 dc=2.1 s=0 r=60 ck=Off cl=0.1 ct=1800 clen=6 sat=Tape dr=2 lp=4000 hp=26",
-        "Dub Techno|Echo Chamber|n=E0 pa=20 pt=70 pc=2.3 sn=0.05 pu=0.27 pdc=60 sub=0.3 sd=600 a=1 h=38 d=380 dc=2.1 s=0 r=60 ck=Thump cl=0.12 ct=2200 clen=6 sat=Tape dr=2 lp=3000 hp=26",
-        "Dub Techno|Fog Kick|n=F#0 pa=20 pt=70 pc=2.3 sn=0.05 w=Warm pu=0 pdc=60 sub=0.3 sd=500 a=1 h=38 d=320 dc=2.1 s=0 r=60 ck=Noise cl=0.08 ct=1500 clen=6 sat=Tube dr=2 lp=5000 hp=26",
-        "Dub Techno|Chord Bed|n=F0 pa=18 pt=80 pc=2.3 sn=0.05 pu=0.14 pdc=60 sub=0.3 sd=650 a=1 h=38 d=400 dc=2.1 s=0 r=60 ck=Off cl=0.1 ct=1800 clen=6 sat=Soft dr=1.5 lp=3500 hp=24",
-        "Dub Techno|Sub Station|n=E0 pa=18 pt=70 pc=2.3 sn=0.05 pu=0.65 pdc=60 sub=0.35 sd=700 a=1 h=38 d=360 dc=2.1 s=0 r=60 ck=Beater cl=0.1 ct=1500 clen=6 sat=Tape dr=3 lp=3000 hp=26",
-        "Dub Techno|Hazy Pulse|n=G0 pa=22 pt=60 pc=2.3 sn=0.05 pu=0.26 pdc=60 sub=0.3 sd=500 a=1 h=38 d=300 dc=2.1 s=0 r=60 ck=Noise cl=0.1 ct=2000 clen=6 sat=Tape dr=2.5 lp=5500 hp=26",
+        "Dub Techno|Deep Channel|n=G0 a=1 ck=Beater cl=0.188 clen=6 ct=2718 d=340 dc=2.1 dr=2.75 fi=0 h=33.9 hp=26 lp=5981 lv=3.66 mx=1 pa=20 pc=1.2 pdc=60 ph=0 pt=122 pu=0.285 r=60 s=0 sat=Tape sd=500 sn=0.0375 sub=0.375 tm=One-shot w=Sine",
+        "Dub Techno|Echo Chamber|n=G0 a=1 ck=Thump cl=0.147 clen=6 ct=2895 d=311 dc=2.3 dr=2.75 fi=0 h=46.1 hp=26 lp=5409 lv=3.04 mx=1 pa=26.5 pc=1.72 pdc=60 ph=0 pt=122 pu=0.5 r=60 s=0 sat=Tape sd=600 sn=0 sub=0.425 tm=One-shot w=Sine",
+        "Dub Techno|Fog Kick|n=G#0 a=1 ck=Noise cl=0.108 clen=6 ct=1721 d=320 dc=2.1 dr=2.75 fi=0 h=46.1 hp=26 lp=5529 lv=3.06 mx=1 pa=26.5 pc=1.44 pdc=60 ph=0 pt=70 pu=0.438 r=60 s=0 sat=Tube sd=500 sn=0 sub=0.456 tm=One-shot w=Warm",
+        "Dub Techno|Chord Bed|n=G0 a=1 ck=Beater cl=0.201 clen=6 ct=2212 d=400 dc=2.5 dr=2.25 fi=0 h=21.8 hp=24 lp=5981 lv=4.56 mx=1 pa=24.5 pc=2.88 pdc=60 ph=0 pt=140 pu=0.265 r=60 s=0 sat=Soft sd=650 sn=0.181 sub=0.113 tm=One-shot w=Sine",
+        "Dub Techno|Sub Station|n=F#0 a=1 ck=Beater cl=0.22 clen=6 ct=2114 d=241 dc=2.1 dr=3 fi=0 h=33.9 hp=26 lp=4423 lv=3.11 mx=1 pa=21.2 pc=1.44 pdc=60 ph=0 pt=122 pu=0.5 r=60 s=0 sat=Tape sd=700 sn=0 sub=0.35 tm=One-shot w=Sine",
+        "Dub Techno|Hazy Pulse|n=A0 a=1 ck=Noise cl=0.22 clen=6 ct=4500 d=271 dc=2.1 dr=2.88 fi=0 h=33.9 hp=26 lp=10057 lv=3.47 mx=1 pa=28.5 pc=3.31 pdc=60 ph=0 pt=91.2 pu=0.291 r=60 s=0 sat=Tape sd=500 sn=0.162 sub=0.238 tm=One-shot w=Sine",
 
         // ---------------- Trance
-        "Trance|Uplifter|n=A0 pa=30 pt=40 pc=2.3 sn=0.2 pu=0.34 pdc=60 sub=0.22 sd=252 a=0 h=18 d=210 dc=2.8 s=0 r=25 ck=Beater cl=0.2 ct=3500 clen=5 sat=Soft dr=2.5 lp=15000 hp=34",
-        "Trance|Euro Punch|n=A#0 pa=32 pt=40 pc=2.3 sn=0.25 pu=0.09 pdc=60 sub=0.22 sd=252 a=0 h=18 d=210 dc=2.8 s=0 r=25 ck=Snap cl=0.18 ct=5000 clen=5 sat=Hard-Clip dr=2 lp=15000 hp=34",
-        "Trance|Psy Knock|n=B0 pa=28 pt=30 pc=2.6 sn=0.2 pu=0.36 pdc=60 sub=0.22 sd=250 a=0 h=18 d=170 dc=2.8 s=0 r=25 ck=Tick cl=0.22 ct=4000 clen=3 sat=Soft dr=3 lp=15000 hp=40",
-        "Trance|Anthem Kick|n=G#0 pa=30 pt=45 pc=2.3 sn=0.2 pu=0.07 pdc=60 sub=0.22 sd=276 a=0 h=18 d=230 dc=2.8 s=0 r=25 ck=Beater cl=0.18 ct=3000 clen=5 sat=Tube dr=2.5 lp=15000 hp=34",
-        "Trance|Goa Thump|n=C1 pa=26 pt=30 pc=2.3 sn=0.2 pu=0.19 pdc=60 sub=0.22 sd=250 a=0 h=18 d=160 dc=2.8 s=0 r=25 ck=Tick cl=0.22 ct=3500 clen=3 sat=Soft dr=3 lp=15000 hp=42",
-        "Trance|Hard Trance|n=A0 pa=32 pt=40 pc=2.3 sn=0.2 pu=0.25 pdc=60 sub=0.22 sd=288 a=0 h=20 d=240 dc=2.8 s=0 r=25 ck=Snap cl=0.2 ct=3500 clen=5 sat=Overdrive dr=4 lp=15000 hp=34",
+        "Trance|Uplifter|n=B0 a=0 ck=Beater cl=0.22 clen=5 ct=4500 d=210 dc=2.8 dr=0.25 fi=0 h=9.88 hp=34 lp=18086 lv=4.79 mx=1 pa=29.5 pc=2.01 pdc=60 ph=0 pt=40 pu=0.344 r=25 s=0 sat=Soft sd=252 sn=0.162 sub=0 tm=One-shot w=Sine",
+        "Trance|Euro Punch|n=C1 a=0 ck=Snap cl=0.22 clen=5 ct=5000 d=190 dc=3 dr=3.88 fi=0 h=5 hp=34 lp=20000 lv=2.17 mx=1 pa=36 pc=2.73 pdc=60 ph=0 pt=34.8 pu=0.5 r=25 s=0 sat=Hard-Clip sd=252 sn=0.3 sub=0.439 tm=One-shot w=Sine",
+        "Trance|Psy Knock|n=C1 a=0 ck=Tick cl=0.22 clen=3 ct=3487 d=114 dc=2.9 dr=3.75 fi=0 h=5 hp=40 lp=16587 lv=3.04 mx=1 pa=36 pc=2.17 pdc=60 ph=0 pt=22.7 pu=0.5 r=25 s=0 sat=Soft sd=250 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Trance|Anthem Kick|n=B0 a=0 ck=Beater cl=0.22 clen=5 ct=4500 d=230 dc=3 dr=3.62 fi=0 h=18 hp=34 lp=20000 lv=6.26 mx=1 pa=29.5 pc=1.72 pdc=60 ph=0 pt=45 pu=0.257 r=25 s=0 sat=Tube sd=276 sn=0.3 sub=0 tm=One-shot w=Sine",
+        "Trance|Goa Thump|n=C1 a=0 ck=Tick cl=0.22 clen=3 ct=3268 d=131 dc=3 dr=3.75 fi=0 h=5 hp=42 lp=16355 lv=3.01 mx=1 pa=36 pc=2.44 pdc=60 ph=0 pt=26.1 pu=0.5 r=25 s=0 sat=Soft sd=250 sn=0.294 sub=0.5 tm=One-shot w=Sine",
+        "Trance|Hard Trance|n=B0 a=0 ck=Snap cl=0.22 clen=5 ct=4201 d=196 dc=3 dr=4 fi=0 h=11.9 hp=34 lp=20000 lv=3.24 mx=1 pa=36 pc=3.02 pdc=60 ph=0 pt=69.9 pu=0.5 r=25 s=0 sat=Overdrive sd=288 sn=0.3 sub=0.5 tm=One-shot w=Sine",
 
         // ---------------- Disco
-        "Disco|Mirror Ball|n=C1 pa=12 pt=35 pc=2.3 sn=0.05 w=Triangle pu=0.48 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Beater cl=0.25 ct=2200 clen=10 sat=Tape dr=2.5 lp=8000 hp=40",
-        "Disco|Philly Beater|n=D1 pa=10 pt=35 pc=2.3 sn=0.05 w=Triangle pu=0.46 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Beater cl=0.2 ct=2400 clen=10 sat=Tape dr=2.5 lp=7000 hp=40",
-        "Disco|Nu Disco|n=A#0 pa=20 pt=45 pc=2.3 sn=0.05 w=Sine pu=0.66 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Thump cl=0.2 ct=3000 clen=10 sat=Tube dr=3 lp=10000 hp=32",
-        "Disco|Roller Rink|n=B0 pa=14 pt=35 pc=2.3 sn=0.05 w=Warm pu=0.7 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Beater cl=0.22 ct=1800 clen=10 sat=Tape dr=3.5 lp=6500 hp=40",
-        "Disco|Loft Kick|n=C#1 pa=12 pt=30 pc=2.3 sn=0.05 w=Triangle pu=0.44 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Noise cl=0.18 ct=2200 clen=10 sat=Tape dr=2.5 lp=9000 hp=40",
-        "Disco|French Touch|n=A0 pa=22 pt=45 pc=2.3 sn=0.05 w=Sine pu=0.54 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=40 ck=Beater cl=0.2 ct=2800 clen=10 sat=Hard-Clip dr=4 lp=9000 hp=32",
+        "Disco|Mirror Ball|n=C#1 a=0 ck=Beater cl=0.14 clen=10 ct=4500 d=240 dc=2.5 dr=2.88 fi=0 h=46.1 hp=40 lp=11963 lv=3.93 mx=1 pa=25 pc=1.72 pdc=60 ph=0 pt=61.2 pu=0.5 r=40 s=0 sat=Tape sd=300 sn=0.075 sub=0.05 tm=One-shot w=Triangle",
+        "Disco|Philly Beater|n=C1 a=0 ck=Beater cl=0.22 clen=10 ct=4500 d=240 dc=2.5 dr=2.5 fi=0 h=38 hp=40 lp=11575 lv=4.14 mx=1 pa=24.6 pc=1.72 pdc=60 ph=0 pt=61.2 pu=0.5 r=40 s=0 sat=Tape sd=300 sn=0 sub=0 tm=One-shot w=Triangle",
+        "Disco|Nu Disco|n=C#1 a=0 ck=Thump cl=0.179 clen=10 ct=3000 d=240 dc=2.4 dr=3.75 fi=0 h=25.8 hp=32 lp=10000 lv=4.46 mx=1 pa=36 pc=1.72 pdc=60 ph=0 pt=59.5 pu=0.66 r=40 s=0 sat=Tube sd=300 sn=0.256 sub=0.5 tm=One-shot w=Sine",
+        "Disco|Roller Rink|n=C#1 a=0 ck=Beater cl=0.22 clen=10 ct=2537 d=240 dc=2.4 dr=3.88 fi=0 h=25.8 hp=40 lp=9720 lv=1.85 mx=1 pa=27 pc=1.58 pdc=60 ph=0 pt=61.2 pu=0.5 r=40 s=0 sat=Tape sd=300 sn=0.05 sub=0.05 tm=One-shot w=Warm",
+        "Disco|Loft Kick|n=D1 a=0 ck=Noise cl=0.22 clen=10 ct=4500 d=160 dc=1.5 dr=4 fi=0 h=25.8 hp=40 lp=11006 lv=3.1 mx=1 pa=34.8 pc=1.34 pdc=60 ph=0 pt=45.6 pu=0.5 r=40 s=0 sat=Tape sd=300 sn=0.125 sub=0.456 tm=One-shot w=Triangle",
+        "Disco|French Touch|n=C1 a=0 ck=Beater cl=0.22 clen=10 ct=4500 d=240 dc=2.5 dr=4 fi=0 h=21.8 hp=32 lp=14882 lv=2.84 mx=1 pa=28.5 pc=2.59 pdc=60 ph=0 pt=78.7 pu=0.446 r=40 s=0 sat=Hard-Clip sd=300 sn=0.113 sub=0 tm=One-shot w=Sine",
 
         // ---------------- Tech House
-        "Tech House|Groove Machine|n=G0 pa=24 pt=50 pc=2.3 sn=0.12 pu=0.26 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=35 ck=Tick cl=0.16 ct=3000 clen=4 sat=Soft dr=2.5 lp=13000 hp=30",
-        "Tech House|Bouncy Low End|n=F#0 pa=24 pt=50 pc=2.3 sn=0.12 pu=0.18 pdc=60 sub=0.3 sd=340 a=0 h=38 d=240 dc=2.1 s=0 r=35 ck=Thump cl=0.15 ct=3000 clen=4 sat=Tube dr=2 lp=13000 hp=30",
-        "Tech House|Rolling Tech|n=A0 pa=26 pt=45 pc=2.3 sn=0.12 pu=0.36 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=35 ck=Noise cl=0.15 ct=3500 clen=4 sat=Hard-Clip dr=1.5 lp=13000 hp=30",
-        "Tech House|Ibiza Peak|n=G#0 pa=26 pt=50 pc=2.3 sn=0.18 pu=0.59 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=35 ck=Snap cl=0.15 ct=4000 clen=4 sat=Soft dr=2.5 lp=13000 hp=30",
-        "Tech House|Fat Tech|n=F0 pa=24 pt=50 pc=2.3 sn=0.12 w=Warm pu=0.7 pdc=60 sub=0.3 sd=340 a=0 h=38 d=250 dc=2.1 s=0 r=35 ck=Tick cl=0.16 ct=3000 clen=4 sat=Tape dr=3 lp=13000 hp=30",
-        "Tech House|Punchy Jack|n=A#0 pa=24 pt=40 pc=2.3 sn=0.12 pu=0.28 pdc=60 sub=0.3 sd=300 a=0 h=38 d=240 dc=2.1 s=0 r=35 ck=Beater cl=0.18 ct=3200 clen=4 sat=Tube dr=3 lp=13000 hp=32",
+        "Tech House|Groove Machine|n=A#0 a=0 ck=Tick cl=0.201 clen=4 ct=3000 d=240 dc=2.4 dr=4 fi=0 h=25.8 hp=30 lp=13000 lv=2.95 mx=1 pa=36 pc=2.59 pdc=60 ph=0 pt=87.4 pu=0.469 r=35 s=0 sat=Soft sd=300 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Tech House|Bouncy Low End|n=B0 a=0 ck=Thump cl=0.164 clen=4 ct=3213 d=100 dc=2.3 dr=3.88 fi=0 h=9.06 hp=30 lp=13000 lv=5.63 mx=1 pa=36 pc=1.77 pdc=60 ph=0 pt=32.9 pu=0.243 r=35 s=0 sat=Tube sd=340 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Tech House|Rolling Tech|n=B0 a=0 ck=Noise cl=0.164 clen=4 ct=3749 d=240 dc=2.2 dr=3.75 fi=0 h=33.9 hp=30 lp=14376 lv=2.16 mx=1 pa=31.1 pc=1.87 pdc=60 ph=0 pt=78.7 pu=0.5 r=35 s=0 sat=Hard-Clip sd=300 sn=0.225 sub=0.5 tm=One-shot w=Sine",
+        "Tech House|Ibiza Peak|n=B0 a=0 ck=Snap cl=0.22 clen=4 ct=4500 d=196 dc=2.4 dr=4 fi=0 h=5 hp=30 lp=20000 lv=2.65 mx=1 pa=36 pc=2.3 pdc=60 ph=0 pt=43.5 pu=0.59 r=35 s=0 sat=Soft sd=300 sn=0.293 sub=0.5 tm=One-shot w=Sine",
+        "Tech House|Fat Tech|n=G#0 a=0 ck=Tick cl=0.188 clen=4 ct=3000 d=250 dc=2.3 dr=3.75 fi=0 h=21.8 hp=30 lp=14376 lv=2.25 mx=1 pa=30.5 pc=1.72 pdc=60 ph=0 pt=87.4 pu=0.5 r=35 s=0 sat=Tape sd=340 sn=0.12 sub=0.238 tm=One-shot w=Warm",
+        "Tech House|Punchy Jack|n=A#0 a=0 ck=Beater cl=0.22 clen=4 ct=4500 d=240 dc=1.9 dr=1.5 fi=0 h=9.56 hp=32 lp=20000 lv=6.61 mx=1 pa=28.9 pc=2.01 pdc=60 ph=0 pt=69.9 pu=0.155 r=35 s=0 sat=Tube sd=300 sn=0.262 sub=0 tm=One-shot w=Sine",
 
         // ---------------- Techno
-        "Techno|Detroit Steel|n=G0 pa=26 pt=50 pc=2.3 sn=0.12 pu=0.38 pdc=60 sub=0.3 sd=320 a=0 h=38 d=250 dc=2.1 s=0 r=45 ck=Noise cl=0.15 ct=2800 clen=5 sat=Tube dr=3 lp=11000 hp=30",
-        "Techno|Warehouse Rumble|n=F0 pa=26 pt=50 pc=2.3 sn=0.12 pu=0.56 pdc=60 sub=0.3 sd=380 a=0 h=38 d=270 dc=2.1 s=0.04 r=80 ck=Thump cl=0.15 ct=2600 clen=5 sat=Tape dr=4 lp=8000 hp=30",
-        "Techno|Peak Time|n=G#0 pa=28 pt=50 pc=2.3 sn=0.18 pu=0.51 pdc=60 sub=0.3 sd=320 a=0 h=38 d=240 dc=2.1 s=0 r=45 ck=Snap cl=0.15 ct=4000 clen=5 sat=Hard-Clip dr=3 lp=11000 hp=30",
-        "Techno|Industrial|n=F#0 pa=26 pt=50 pc=2.3 sn=0.12 w=Warm pu=0.51 pdc=60 sub=0.3 sd=320 a=0 h=38 d=240 dc=2.1 s=0 r=45 ck=Noise cl=0.18 ct=2500 clen=5 sat=Overdrive dr=4 lp=9000 hp=30",
-        "Techno|Hypnotic|n=F0 pa=22 pt=60 pc=2.3 sn=0.12 pu=0.29 pdc=60 sub=0.3 sd=350 a=0 h=38 d=280 dc=2.1 s=0 r=45 ck=Tick cl=0.12 ct=2800 clen=5 sat=Soft dr=3 lp=9000 hp=30",
-        "Techno|Concrete|n=A0 pa=26 pt=45 pc=2.3 sn=0.12 pu=0.48 pdc=60 sub=0.3 sd=320 a=0 h=38 d=240 dc=2.1 s=0 r=45 ck=Beater cl=0.16 ct=3000 clen=5 sat=Tube dr=4 lp=11000 hp=30",
+        "Techno|Detroit Steel|n=A#0 a=0 ck=Noise cl=0.191 clen=5 ct=4227 d=250 dc=2.5 dr=3.75 fi=0 h=29.9 hp=30 lp=12164 lv=4.58 mx=1 pa=36 pc=2.59 pdc=60 ph=0 pt=87.4 pu=0.5 r=45 s=0 sat=Tube sd=320 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Techno|Warehouse Rumble|n=A0 a=0 ck=Thump cl=0.15 clen=5 ct=2600 d=148 dc=2.1 dr=4 fi=0 h=29.9 hp=30 lp=9783 lv=3.02 mx=1 pa=30.9 pc=1.58 pdc=60 ph=0 pt=87.4 pu=0.56 r=80 s=0.04 sat=Tape sd=380 sn=0.0825 sub=0.5 tm=One-shot w=Sine",
+        "Techno|Peak Time|n=B0 a=0 ck=Snap cl=0.205 clen=5 ct=4500 d=240 dc=2.3 dr=3.75 fi=0 h=13.6 hp=30 lp=14875 lv=2.23 mx=1 pa=31.2 pc=2.88 pdc=60 ph=0 pt=87.4 pu=0.51 r=45 s=0 sat=Hard-Clip sd=320 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Techno|Industrial|n=A0 a=0 ck=Noise cl=0.18 clen=5 ct=2500 d=240 dc=2.5 dr=4 fi=0 h=46.1 hp=30 lp=9952 lv=2.08 mx=1 pa=29.2 pc=2.01 pdc=60 ph=0 pt=116 pu=0.51 r=45 s=0 sat=Overdrive sd=320 sn=0.0563 sub=0.5 tm=One-shot w=Warm",
+        "Techno|Hypnotic|n=A#0 a=0 ck=Tick cl=0.179 clen=5 ct=2800 d=187 dc=2.9 dr=3.75 fi=0 h=13.1 hp=30 lp=9952 lv=3.06 mx=1 pa=36 pc=1.72 pdc=60 ph=0 pt=45.4 pu=0.5 r=45 s=0 sat=Soft sd=350 sn=0.27 sub=0.5 tm=One-shot w=Sine",
+        "Techno|Concrete|n=B0 a=0 ck=Beater cl=0.22 clen=5 ct=4500 d=240 dc=2.2 dr=3.62 fi=0 h=9.56 hp=30 lp=14875 lv=5.2 mx=1 pa=32.5 pc=3.16 pdc=60 ph=0 pt=51.7 pu=0.5 r=45 s=0 sat=Tube sd=320 sn=0.232 sub=0.05 tm=One-shot w=Sine",
 
         // ---------------- Melodic Techno
-        "Melodic Techno|After Hours|n=F0 pa=22 pt=60 pc=2.3 sn=0.08 pu=0.37 pdc=60 sub=0.3 sd=380 a=0.3 h=38 d=270 dc=2.1 s=0 r=50 ck=Tick cl=0.12 ct=2800 clen=4 sat=Tape dr=2 lp=9000 hp=28",
-        "Melodic Techno|Cinematic|n=E0 pa=22 pt=60 pc=2.3 sn=0.08 pu=0.59 pdc=60 sub=0.3 sd=450 a=0.3 h=38 d=300 dc=2.1 s=0 r=50 ck=Thump cl=0.12 ct=2500 clen=4 sat=Soft dr=2 lp=7000 hp=28",
-        "Melodic Techno|Arp Floor|n=G0 pa=24 pt=50 pc=2.3 sn=0.08 pu=0.25 pdc=60 sub=0.3 sd=380 a=0.3 h=38 d=240 dc=2.1 s=0 r=50 ck=Noise cl=0.12 ct=3500 clen=4 sat=Tube dr=2.5 lp=9000 hp=28",
-        "Melodic Techno|Dark Matter|n=F0 pa=20 pt=70 pc=2.3 sn=0.08 pu=0.3 pdc=60 sub=0.3 sd=420 a=0.3 h=38 d=280 dc=2.1 s=0 r=50 ck=Off cl=0.12 ct=2800 clen=4 sat=Tape dr=3 lp=5000 hp=28",
-        "Melodic Techno|Lumen|n=F#0 pa=22 pt=60 pc=2.3 sn=0.08 pu=0.2 pdc=60 sub=0.3 sd=380 a=0.3 h=38 d=250 dc=2.1 s=0 r=50 ck=Tick cl=0.15 ct=3500 clen=4 sat=Soft dr=2 lp=9000 hp=28",
-        "Melodic Techno|Pulse Wave|n=G#0 pa=24 pt=50 pc=2.3 sn=0.08 pu=0.3 pdc=60 sub=0.3 sd=380 a=0.3 h=38 d=240 dc=2.1 s=0 r=50 ck=Beater cl=0.15 ct=2800 clen=4 sat=Tube dr=2.5 lp=9000 hp=28",
+        "Melodic Techno|After Hours|n=A0 a=0.3 ck=Tick cl=0 clen=4 ct=2800 d=134 dc=2 dr=3.88 fi=0 h=29.9 hp=28 lp=9952 lv=3.18 mx=1 pa=31.8 pc=1.58 pdc=60 ph=0 pt=79.3 pu=0.5 r=50 s=0 sat=Tape sd=380 sn=0.192 sub=0.5 tm=One-shot w=Sine",
+        "Melodic Techno|Cinematic|n=A#0 a=0.3 ck=Thump cl=0.12 clen=4 ct=2500 d=164 dc=2.9 dr=3.5 fi=0 h=21.8 hp=28 lp=7000 lv=2.83 mx=1 pa=36 pc=1.49 pdc=60 ph=0 pt=45.4 pu=0.59 r=50 s=0 sat=Soft sd=450 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Melodic Techno|Arp Floor|n=B0 a=0.3 ck=Noise cl=0.147 clen=4 ct=4500 d=196 dc=2.3 dr=4 fi=0 h=13.6 hp=28 lp=9000 lv=4.63 mx=1 pa=36 pc=1.77 pdc=60 ph=0 pt=50 pu=0.5 r=50 s=0 sat=Tube sd=380 sn=0.268 sub=0.5 tm=One-shot w=Sine",
+        "Melodic Techno|Dark Matter|n=G#0 a=0.3 ck=Beater cl=0.22 clen=4 ct=4500 d=280 dc=2.4 dr=3.75 fi=0 h=29.9 hp=28 lp=13672 lv=4.29 mx=1 pa=26.5 pc=1.72 pdc=60 ph=0 pt=122 pu=0.469 r=50 s=0 sat=Tape sd=420 sn=0.0612 sub=0 tm=One-shot w=Sine",
+        "Melodic Techno|Lumen|n=B0 a=0.3 ck=Tick cl=0.123 clen=4 ct=2598 d=167 dc=2.3 dr=3.88 fi=0 h=17.7 hp=28 lp=9000 lv=2.95 mx=1 pa=36 pc=1.58 pdc=60 ph=0 pt=45.4 pu=0.5 r=50 s=0 sat=Soft sd=380 sn=0.249 sub=0.5 tm=One-shot w=Sine",
+        "Melodic Techno|Pulse Wave|n=A#0 a=0.3 ck=Beater cl=0.22 clen=4 ct=4500 d=240 dc=1.8 dr=2.5 fi=0 h=5 hp=28 lp=14790 lv=6.44 mx=1 pa=28.9 pc=2.3 pdc=60 ph=0 pt=66.1 pu=0.375 r=50 s=0 sat=Tube sd=380 sn=0.211 sub=0 tm=One-shot w=Sine",
 
         // ---------------- UK Garage
-        "UK Garage|2-Step Knock|n=B0 pa=24 pt=40 pc=2.3 sn=0.15 pu=0.1 pdc=60 sub=0.22 sd=260 a=0 h=18 d=200 dc=2.6 s=0 r=30 ck=Tick cl=0.18 ct=3500 clen=3 sat=Soft dr=2 lp=13000 hp=34",
-        "UK Garage|Speed Garage|n=A0 pa=24 pt=40 pc=2.3 sn=0.15 pu=0.2 pdc=60 sub=0.3 sd=320 a=0 h=18 d=230 dc=2.6 s=0 r=30 ck=Snap cl=0.15 ct=4000 clen=3 sat=Tube dr=3 lp=13000 hp=34",
-        "UK Garage|Shuffle Kick|n=C1 pa=20 pt=40 pc=2.3 sn=0.15 w=Triangle pu=0.19 pdc=60 sub=0.22 sd=260 a=0 h=18 d=180 dc=2.6 s=0 r=30 ck=Beater cl=0.2 ct=2800 clen=3 sat=Tape dr=2 lp=13000 hp=34",
-        "UK Garage|Bass Weight|n=G0 pa=24 pt=45 pc=2.3 sn=0.15 pu=0.29 pdc=60 sub=0.3 sd=350 a=0 h=18 d=240 dc=2.6 s=0 r=30 ck=Tick cl=0.14 ct=3500 clen=3 sat=Soft dr=2 lp=13000 hp=34",
-        "UK Garage|Club Garage|n=A#0 pa=24 pt=40 pc=2.3 sn=0.15 pu=0.12 pdc=60 sub=0.22 sd=260 a=0 h=18 d=200 dc=2.6 s=0 r=30 ck=Tick cl=0.18 ct=3500 clen=3 sat=Soft dr=2 lp=13000 hp=34",
-        "UK Garage|Skippy|n=C#1 pa=22 pt=30 pc=2.3 sn=0.15 pu=0.13 pdc=60 sub=0.22 sd=260 a=0 h=18 d=160 dc=2.6 s=0 r=30 ck=Tick cl=0.22 ct=4000 clen=2 sat=Off dr=2 lp=13000 hp=34",
+        "UK Garage|2-Step Knock|n=C1 a=0 ck=Tick cl=0.22 clen=3 ct=3268 d=134 dc=2.8 dr=3.88 fi=0 h=5 hp=34 lp=14376 lv=2.89 mx=1 pa=36 pc=2.44 pdc=60 ph=0 pt=30.3 pu=0.5 r=30 s=0 sat=Soft sd=260 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "UK Garage|Speed Garage|n=B0 a=0 ck=Snap cl=0.136 clen=3 ct=4500 d=208 dc=2.7 dr=3.75 fi=0 h=13.1 hp=34 lp=14376 lv=4.65 mx=1 pa=36 pc=2.44 pdc=60 ph=0 pt=69.9 pu=0.5 r=30 s=0 sat=Tube sd=320 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "UK Garage|Shuffle Kick|n=C1 a=0 ck=Beater cl=0.22 clen=3 ct=4500 d=180 dc=2.2 dr=1.25 fi=0 h=5 hp=34 lp=17579 lv=6.36 mx=1 pa=26.5 pc=1.58 pdc=60 ph=0 pt=40 pu=0.127 r=30 s=0 sat=Tape sd=260 sn=0.263 sub=0 tm=One-shot w=Triangle",
+        "UK Garage|Bass Weight|n=B0 a=0 ck=Tick cl=0.22 clen=3 ct=3268 d=100 dc=2.8 dr=3.88 fi=0 h=5 hp=34 lp=14376 lv=3.16 mx=1 pa=36 pc=2.01 pdc=60 ph=0 pt=29.6 pu=0.5 r=30 s=0 sat=Soft sd=350 sn=0.3 sub=0.469 tm=One-shot w=Sine",
+        "UK Garage|Club Garage|n=C1 a=0 ck=Tick cl=0.22 clen=3 ct=3268 d=121 dc=2.5 dr=3.88 fi=0 h=5 hp=34 lp=14376 lv=3.05 mx=1 pa=36 pc=2.59 pdc=60 ph=0 pt=34.8 pu=0.464 r=30 s=0 sat=Soft sd=260 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "UK Garage|Skippy|n=C1 a=0 ck=Tick cl=0.22 clen=2 ct=1879 d=118 dc=3 dr=2 fi=0 h=5 hp=34 lp=14790 lv=6.6 mx=1 pa=36 pc=3.02 pdc=60 ph=0 pt=17.2 pu=0.192 r=30 s=0 sat=Off sd=260 sn=0.3 sub=0 tm=One-shot w=Sine",
 
         // ---------------- Electro
-        "Electro|808 Electro|n=F#0 pa=14 pt=50 pc=2.3 sn=0.1 pu=0.7 pdc=60 sub=0.3 sd=525 a=0 h=38 d=420 dc=2 s=0 r=60 ck=Tick cl=0.14 ct=2800 clen=3 sat=Soft dr=2 lp=12000 hp=28",
-        "Electro|Miami Boom|n=E0 pa=12 pt=60 pc=2.3 sn=0.1 pu=0.7 pdc=60 sub=0.3 sd=750 a=0 h=38 d=600 dc=2 s=0.1 r=200 ck=Off cl=0.14 ct=2800 clen=3 sat=Soft dr=2 lp=12000 hp=28",
-        "Electro|Robot Kick|n=G0 pa=20 pt=40 pc=2.3 sn=0.1 w=Warm pu=0.18 pdc=60 sub=0.3 sd=375 a=0 h=38 d=300 dc=2 s=0 r=60 ck=Snap cl=0.12 ct=4000 clen=3 sat=Bitcrush dr=10 mx=0.3 lp=12000 hp=28",
-        "Electro|Breakdance|n=A0 pa=16 pt=45 pc=2.3 sn=0.1 pu=0.43 pdc=60 sub=0.3 sd=400 a=0 h=38 d=320 dc=2 s=0 r=60 ck=Tick cl=0.16 ct=3200 clen=3 sat=Overdrive dr=3 lp=12000 hp=28",
-        "Electro|Deep Sea|n=F0 pa=14 pt=50 pc=2.3 sn=0.1 pu=0.7 pdc=60 sub=0.3 sd=600 a=0 h=38 d=480 dc=2 s=0 r=60 ck=Thump cl=0.12 ct=2500 clen=3 sat=Tape dr=2 lp=7000 hp=28",
-        "Electro|Electro Punch|n=G#0 pa=20 pt=40 pc=2.3 sn=0.1 pu=0.29 pdc=60 sub=0.3 sd=350 a=0 h=38 d=280 dc=2 s=0 r=60 ck=Beater cl=0.18 ct=3000 clen=3 sat=Hard-Clip dr=3 lp=12000 hp=28",
+        "Electro|808 Electro|n=A#0 a=0 ck=Tick cl=0.192 clen=3 ct=2800 d=311 dc=2.2 dr=3.88 fi=0 h=13.6 hp=28 lp=13270 lv=2.41 mx=1 pa=36 pc=1.63 pdc=60 ph=0 pt=50 pu=0.7 r=60 s=0 sat=Soft sd=525 sn=0.231 sub=0.488 tm=One-shot w=Sine",
+        "Electro|Miami Boom|n=F#0 a=0 ck=Beater cl=0.22 clen=3 ct=4500 d=401 dc=2.4 dr=0.75 fi=0 h=13.6 hp=28 lp=20000 lv=3.55 mx=1 pa=21.8 pc=1.72 pdc=60 ph=0 pt=140 pu=0.7 r=200 s=0.1 sat=Soft sd=750 sn=0.0375 sub=0 tm=One-shot w=Sine",
+        "Electro|Robot Kick|n=A#0 a=0 ck=Snap cl=0.137 clen=3 ct=4500 d=300 dc=2 dr=3.75 fi=0 h=38 hp=28 lp=13375 lv=2.92 mx=0.3 pa=36 pc=1.92 pdc=60 ph=0 pt=40 pu=0.18 r=60 s=0 sat=Bitcrush sd=375 sn=0.287 sub=0 tm=One-shot w=Warm",
+        "Electro|Breakdance|n=B0 a=0 ck=Tick cl=0.22 clen=3 ct=2988 d=320 dc=2.4 dr=3.75 fi=0 h=21.8 hp=28 lp=13270 lv=2.83 mx=1 pa=35.5 pc=1.73 pdc=60 ph=0 pt=45 pu=0.5 r=60 s=0 sat=Overdrive sd=400 sn=0.25 sub=0.5 tm=One-shot w=Sine",
+        "Electro|Deep Sea|n=A#0 a=0 ck=Thump cl=0.12 clen=3 ct=2500 d=321 dc=2.2 dr=3.88 fi=0 h=33.9 hp=28 lp=8560 lv=2.57 mx=1 pa=30.2 pc=1.2 pdc=60 ph=0 pt=66.1 pu=0.7 r=60 s=0 sat=Tape sd=600 sn=0.175 sub=0.425 tm=One-shot w=Sine",
+        "Electro|Electro Punch|n=A#0 a=0 ck=Beater cl=0.22 clen=3 ct=4500 d=280 dc=2.2 dr=3.75 fi=0 h=21.8 hp=28 lp=16355 lv=2.17 mx=1 pa=29.8 pc=1.2 pdc=60 ph=0 pt=52.9 pu=0.5 r=60 s=0 sat=Hard-Clip sd=350 sn=0.0625 sub=0.5 tm=One-shot w=Sine",
 
         // ---------------- Drum & Bass
-        "Drum & Bass|Liquid Punch|n=C1 pa=26 pt=32 pc=2.4 sn=0.18 pu=0.16 pdc=60 sub=0.22 sd=220 a=0 h=18 d=170 dc=2.8 s=0 r=25 ck=Tick cl=0.22 ct=3800 clen=3 sat=Soft dr=3 lp=14000 hp=38",
-        "Drum & Bass|Neuro Kick|n=A#0 pa=28 pt=28 pc=2.4 sn=0.22 pu=0.26 pdc=60 sub=0.22 sd=220 a=0 h=18 d=160 dc=2.8 s=0 r=25 ck=Snap cl=0.2 ct=5000 clen=3 sat=Hard-Clip dr=4 lp=14000 hp=40",
-        "Drum & Bass|Jungle Boom|n=A0 pa=18 pt=45 pc=2.3 sn=0.18 w=Triangle pu=0.13 pdc=60 sub=0.22 sd=288 a=0 h=18 d=240 dc=2.8 s=0 r=25 ck=Beater cl=0.22 ct=2500 clen=3 sat=Tape dr=4 lp=8000 hp=38",
-        "Drum & Bass|Roller|n=B0 pa=26 pt=32 pc=2.4 sn=0.18 pu=0.14 pdc=60 sub=0.22 sd=220 a=0 h=18 d=180 dc=2.8 s=0 r=25 ck=Tick cl=0.2 ct=3800 clen=3 sat=Tube dr=4 lp=14000 hp=38",
-        "Drum & Bass|Halftime Weight|n=G0 pa=24 pt=40 pc=2.3 sn=0.18 pu=0.34 pdc=60 sub=0.3 sd=320 a=0 h=20 d=240 dc=2.8 s=0 r=25 ck=Snap cl=0.16 ct=3500 clen=3 sat=Soft dr=3 lp=14000 hp=38",
-        "Drum & Bass|Break Kick|n=C#1 pa=16 pt=30 pc=2.4 sn=0.18 w=Triangle pu=0.22 pdc=60 sub=0.22 sd=220 a=0 h=18 d=170 dc=2.8 s=0 r=25 ck=Noise cl=0.2 ct=2200 clen=8 sat=Tape dr=3 lp=9000 hp=38",
+        "Drum & Bass|Liquid Punch|n=C1 a=0 ck=Tick cl=0.22 clen=3 ct=3312 d=103 dc=3 dr=3.75 fi=0 h=5 hp=38 lp=15482 lv=3.07 mx=1 pa=36 pc=2.11 pdc=60 ph=0 pt=18.3 pu=0.5 r=25 s=0 sat=Soft sd=220 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Drum & Bass|Neuro Kick|n=C1 a=0 ck=Snap cl=0.22 clen=3 ct=5000 d=131 dc=2.9 dr=4 fi=0 h=5 hp=40 lp=20000 lv=2.75 mx=1 pa=36 pc=2.26 pdc=60 ph=0 pt=18.4 pu=0.5 r=25 s=0 sat=Hard-Clip sd=220 sn=0.3 sub=0.314 tm=One-shot w=Sine",
+        "Drum & Bass|Jungle Boom|n=B0 a=0 ck=Beater cl=0.22 clen=3 ct=4500 d=196 dc=2.5 dr=4 fi=0 h=9.06 hp=38 lp=14629 lv=4.98 mx=1 pa=27.8 pc=1.72 pdc=60 ph=0 pt=34 pu=0.38 r=25 s=0 sat=Tape sd=288 sn=0.3 sub=0 tm=One-shot w=Triangle",
+        "Drum & Bass|Roller|n=C1 a=0 ck=Tick cl=0.22 clen=3 ct=3548 d=147 dc=2.9 dr=4 fi=0 h=5 hp=38 lp=14790 lv=4.38 mx=1 pa=36 pc=2.26 pdc=60 ph=0 pt=27.8 pu=0.5 r=25 s=0 sat=Tube sd=220 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Drum & Bass|Halftime Weight|n=C1 a=0 ck=Snap cl=0.22 clen=3 ct=4500 d=160 dc=3 dr=3.75 fi=0 h=5 hp=38 lp=20000 lv=2.85 mx=1 pa=36 pc=2.16 pdc=60 ph=0 pt=34.8 pu=0.5 r=25 s=0 sat=Soft sd=320 sn=0.3 sub=0.5 tm=One-shot w=Sine",
+        "Drum & Bass|Break Kick|n=C#1 a=0 ck=Noise cl=0.22 clen=8 ct=4500 d=170 dc=3 dr=3.75 fi=0 h=5 hp=38 lp=13458 lv=4.19 mx=1 pa=29 pc=1.2 pdc=60 ph=0 pt=26.1 pu=0.282 r=25 s=0 sat=Tape sd=220 sn=0.293 sub=0.5 tm=One-shot w=Triangle",
     };
     count = (int) (sizeof(lines) / sizeof(lines[0]));
     return lines;

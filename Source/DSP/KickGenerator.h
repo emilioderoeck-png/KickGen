@@ -9,6 +9,7 @@
 // The note is always a whole semitone (fine = 0), so a generated kick is always in tune.
 
 #include "KickLibrary.h"
+#include "KickEngine.h"
 
 #include <algorithm>
 #include <cmath>
@@ -138,6 +139,19 @@ inline int pickWeighted(const std::vector<float>& w, float u)
     return (int) w.size() - 1;
 }
 
+// Sets LEVEL so the kick peaks at -1 dBFS (through the clipper), like a finished kick sample.
+inline void normaliseLevel(KickSettings& k, double peakDb = -1.0)
+{
+    const double want = std::pow(10.0, peakDb / 20.0);
+    for (int it = 0; it < 3; ++it)
+    {
+        const auto x = renderKick(k, 44100.0, 2.0);
+        float pk = 0; for (float v : x) pk = std::max(pk, std::fabs(v));
+        if (pk < 1.0e-5f) return;
+        k.set(pLevel, k[pLevel] + (float) (20.0 * std::log10(want / pk)));
+    }
+}
+
 inline KickSettings generateKick(int genre, float variation, const GenLocks& locks, const KickSettings& current, uint64_t seed)
 {
     const auto& g = profileFor(genre);
@@ -175,6 +189,7 @@ inline KickSettings generateKick(int genre, float variation, const GenLocks& loc
     if (! locks.envelope && k[pSustain] < 0.02f) k.set(pSustain, 0.0f);
     if (k[pSubLevel] < 0.04f) k.set(pSubLevel, 0.0f);
     else if (k[pSubDecay] < k[pDecay] * 0.8f) k.set(pSubDecay, k[pDecay] * (1.0f + 0.5f * rng.uni()));
+    normaliseLevel(k);
     return k;
 }
 
@@ -196,6 +211,7 @@ inline KickSettings mutateKick(const KickSettings& current, float amount, const 
         if (isLogParam(p)) k.set(p, k[p] * std::pow(2.0f, d * 1.5f));
         else k.set(p, k[p] + d * (s.max - s.min) * 0.5f);
     }
+    normaliseLevel(k);
     return k;
 }
 

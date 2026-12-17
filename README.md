@@ -5,8 +5,9 @@ A kick drum generator for Logic Pro (Audio Unit, plus VST3 and a standalone app)
 The point: **every kick is in tune**. By default the kick plays exactly the MIDI note you press (draw an F0 in the piano
 roll, get a 43.65 Hz kick). The pitch sweep always ends on that note. No more samples in the wrong key.
 
-Note names follow Logic (middle C = C3): F0 = 43.65 Hz, A0 = 55 Hz, C1 = 65.4 Hz. Kick range is C-1 to B1
-(16-123 Hz); keys above or below move by octaves into that range.
+Note names follow Logic (middle C = C3): F0 = 43.65 Hz, A0 = 55 Hz, C1 = 65.4 Hz. Keys from E0 to D#1 (41-78 Hz,
+where commercial kicks put their fundamental) play exactly; any other key plays the same note moved by octaves into
+that range, so C3, C2 and C1 all give a 65 Hz kick.
 
 ## What's in it
 
@@ -51,37 +52,39 @@ Note names follow Logic (middle C = C3): F0 = 43.65 Hz, A0 = 55 Hz, C1 = 65.4 Hz
 Any MIDI note triggers the kick (velocity-sensitive). Your own kicks are stored in
 `~/Library/Application Support/KickGen/User Kicks` as small text files.
 
-## How the library is designed (v1.2)
+## How the library is designed (v1.3)
 
-Two listening rounds so far: v1.0 was "too saturated, too long, too clicky, no 90-120 Hz"; v1.1 fixed that but "removed
-everything below the 90-120 peak, it still needs that oomph". v1.2 keeps the snappy, clean v1.1 sound and puts the weight
-back on the fundamental, with the knock as a bump on top. Checked with `tests/analyse_kicks.cpp`:
+Listening rounds so far: v1.0 "too saturated, too long, too clicky, no 90-120 Hz"; v1.1 "removed everything below the
+90-120 peak"; v1.2 "still barely any low end, very weak". v1.2's problem turned out to be two things: MIDI keys between
+C1 and B1 played the kick at 65-123 Hz instead of folding it down, and the kicks peaked about 4 dB below a normal sample.
 
-| average over the library | v1.0 | v1.1 | v1.2 |
-|---|---|---|---|
-| time to fall 20 dB | 452 ms | 199 ms | 208 ms |
-| saturation drive | 9.2 dB | 3.5 dB | 2.7 dB |
-| top end in the attack (>2 kHz vs <150 Hz) | -31 dB | -43 dB | -45 dB |
-| knock (around 2x the note) vs the low peak | -18 dB | -5 dB | -10.5 dB |
-| oomph (note and below vs the knock band) | +10 dB | +2 dB | +7 dB |
+For v1.3 the kicks were fitted to real reference kicks. 26 kick samples (909s, club house kicks, distorted techno kicks, a
+Linn kick) were measured with `tests/analyse_wav.cpp`, then every library kick was fitted to their energy balance while
+keeping its own character, and normalised to peak at -1 dBFS:
 
-* Fundamental F0..A#0 (44-58 Hz) for house and techno, up to C#1 for disco, garage and drum & bass.
-* 38+ ms hold, 240-300 ms decay and a sub layer on house/techno kicks; a sweep that lands quickly keeps the energy on the note.
-* PUNCH tuned per kick so the knock sits ~10 dB under the fundamental. Turn PUNCH up for more 90-120 Hz, down for more weight.
-* Click level 0.1-0.25, 2-4 kHz, 2-6 ms. Drive 0-3 dB on most kicks, up to 5 dB for acid techno.
+| energy share (dB of the total) | < 60 Hz | 60-120 Hz | 120-300 Hz | 300 Hz-2 kHz | > 2 kHz | RMS, first 150 ms |
+|---|---|---|---|---|---|---|
+| reference kicks | -6.5 | -4.4 | -5.6 | -14.6 | -28.7 | about -9 dBFS |
+| KickGen v1.2 | -3.4 | -4.4 | -9.9 | -21.2 | -45.8 | -11.9 dBFS |
+| KickGen v1.3 | -6.6 | -3.5 | -6.0 | -12.1 | -33.1 | -8.9 dBFS |
 
-`tests/test_kickgen.cpp` fails the build if a kick breaks these targets (too long, too clicky, too much drive, knock
-missing or too loud, oomph missing).
+v1.2 had too much below 60 Hz (sub you feel more than hear), too little 120-300 Hz body, and was quieter. v1.3 puts the
+weight at 60-120 Hz like the references, with a little less top end than them (less click, as asked).
+
+* Notes G0..C#1 (49-69 Hz), the references average 65 Hz. Length ~200 ms (house/techno), ~150 ms (minimal, trance, garage, DnB).
+* Drive 0-4 dB (6 for acid techno). Generated kicks are normalised to -1 dBFS too.
+* `tests/test_kickgen.cpp` fails the build if a library kick leaves the reference balance (within 2-3 dB on the low bands),
+  is quieter than -12.5 dBFS RMS, too long, too clicky or too driven.
 
 ## Status
 
 * The DSP, library and generator are tested offline (`tests/test_kickgen.cpp`, runs in CI before the build): all 84 kicks
   render cleanly at 44.1/48/96 kHz, every kick's tail lands on its note within 0.2 cents, every note C-1..B1 is checked,
-  MIDI notes land exactly on the key played,
+  MIDI notes land on the key played (folded into E0..D#1),
   1,000 generated kicks per run stay in range, locks and retrigger (no click) are checked.
 * The plugin compiles without warnings (checked on Linux as VST3 + standalone; the macOS AU build runs in CI and is
   checked with `auval`). The interface was clicked through in the standalone app.
-* v1.0 and v1.1 were listened to (feedback above); v1.2 has not been listened to yet.
+* v1.0-v1.2 were listened to (feedback above); v1.3 has not been listened to yet.
 
 ## Layout
 
@@ -95,6 +98,7 @@ Source/Plugin*.{h,cpp}       JUCE plugin shell and editor
 Source/UI/                   look and feel, knobs, waveform view, library browser
 tests/test_kickgen.cpp       offline tests (no JUCE)
 tests/analyse_kicks.cpp      prints length, click, knock, oomph and drive of every library kick
+tests/analyse_wav.cpp        the same measurements for WAV files (reference kicks)
 ```
 
 Build locally: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release`.
