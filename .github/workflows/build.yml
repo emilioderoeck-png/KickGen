@@ -1,0 +1,49 @@
+name: Build KickGen (macOS)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: DSP self-test
+        run: |
+          c++ -std=c++17 -O2 -ISource/DSP tests/test_kickgen.cpp -o /tmp/test_kickgen
+          /tmp/test_kickgen
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release -j 4
+
+      - name: Sign (ad-hoc) and package
+        run: |
+          mkdir -p dist
+          find build \( -name "KickGen.component" -o -name "KickGen.vst3" -o -name "KickGen.app" \) -type d -path "*_artefacts*" | while read -r p; do
+            echo "Packaging $p"
+            codesign --force --deep --sign - "$p"
+            cp -R "$p" dist/
+          done
+          ls -la dist
+          cd dist && zip -r -y ../KickGen-macOS.zip .
+
+      - name: Validate the Audio Unit
+        continue-on-error: true
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R dist/KickGen.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 3
+          auval -v aumu Kgn1 Acdl
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: KickGen-macOS
+          path: KickGen-macOS.zip
