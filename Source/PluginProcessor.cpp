@@ -131,8 +131,24 @@ void KickGenProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         auditionNote = juce::roundToInt(raw[(size_t) pNote]->load());
         engine.noteOn(auditionNote, 0.9f);
         auditionOffCountdown = (int) (0.35 * sr);
+        lastHitDownbeat.store(-1);
         hitCounter.fetch_add(1);
     }
+
+    // where we are in the bar, so the UI can tell a hit on beat 1 from the rest
+    double ppq = 0.0, barStart = 0.0, barLen = 4.0, bpm = 0.0;
+    bool haveBar = false;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (pos->getIsPlaying() && pos->getPpqPosition() && pos->getBpm())
+            {
+                ppq = *pos->getPpqPosition();
+                bpm = *pos->getBpm();
+                if (auto sig = pos->getTimeSignature()) barLen = sig->numerator * 4.0 / juce::jmax(1, sig->denominator);
+                if (auto b = pos->getPpqPositionOfLastBarStart()) { barStart = *b; haveBar = true; }
+                else { barStart = std::floor(ppq / barLen) * barLen; haveBar = true; }
+            }
+    hostBpm.store((float) bpm);
 
     int pos = 0;
     for (const auto meta : midi)
@@ -144,6 +160,14 @@ void KickGenProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         {
             engine.noteOn(msg.getNoteNumber(), msg.getFloatVelocity());
             auditionOffCountdown = -1;
+            int down = -1;
+            if (haveBar && bpm > 0.0)
+            {
+                const double hitPpq = ppq + meta.samplePosition / sr * bpm / 60.0;
+                const double inBar = std::fmod(std::fmod(hitPpq - barStart, barLen) + barLen, barLen);
+                down = (inBar < 0.25 || inBar > barLen - 0.06) ? 1 : 0;
+            }
+            lastHitDownbeat.store(down);
             hitCounter.fetch_add(1);
         }
         else if (msg.isNoteOff()) engine.noteOff(msg.getNoteNumber());

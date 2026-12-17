@@ -85,6 +85,8 @@ public:
     // bumps whenever any parameter changes, so the editor knows when to redraw the waveform
     std::atomic<int> paramVersion { 0 };
     std::atomic<int> hitCounter { 0 };       // bumps on every hit (audition and MIDI), for the play light
+    std::atomic<int> lastHitDownbeat { -1 };  // 1 = the last MIDI hit fell on beat 1 of a bar, 0 = it didn't, -1 = no transport / UI audition
+    std::atomic<float> hostBpm { 0.0f };      // host tempo while it plays, 0 when unknown
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 

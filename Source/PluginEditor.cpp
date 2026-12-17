@@ -230,7 +230,7 @@ void MainView::paint(juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState s(g);
         g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi).translated(0.0f, (float) designH));
-        auto word = roughTextPath("KICKGEN", Fonts::anton(150.0f), { 250.0f, -6.0f, 520.0f, 120.0f }, juce::Justification::centredRight, 2.0f, 42);
+        auto word = roughTextPath("KICKGEN", Fonts::anton(150.0f), { 312.0f, -6.0f, 460.0f, 120.0f }, juce::Justification::centredRight, 2.0f, 42);
         fillWorn(g, word, Colours::red, Colours::ink, 0.008f, 17);
     }
 
@@ -281,7 +281,7 @@ void MainView::resized()
     exportBtn.setBounds(1046, 64, 122, 42);
 
     library.setBounds(libraryArea);
-    boxer.setBounds(0, 556, 104, 216);
+    boxer.setBounds(0, 470, 104, 300);
     wave.setBounds(ringArea);
 
     // generator strip
@@ -324,7 +324,7 @@ void MainView::punch()
 {
     proc.audition();
     wave.flash();           // straight away, not when the audio thread gets to it
-    boxer.punch();
+    boxer.punch(-1, 0.0f);
     punchFrames = 20;       // ...so the hit it reports back doesn't animate twice
     shakeFrames = 8;
 }
@@ -365,7 +365,7 @@ void MainView::timerCallback()
         library.selectCurrentKick();
     }
     const int hits = proc.hitCounter.load();
-    if (hits != seenHits) { seenHits = hits; if (punchFrames == 0) { wave.flash(); boxer.punch(); } }
+    if (hits != seenHits) { seenHits = hits; if (punchFrames == 0) { wave.flash(); boxer.punch(proc.lastHitDownbeat.load(), proc.hostBpm.load()); } }
     if (punchFrames > 0) --punchFrames;
     wave.tickFlash();
     boxer.tick(1.0f / 60.0f);

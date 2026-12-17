@@ -16,8 +16,10 @@ that range, so C3, C2 and C1 all give a 65 Hz kick.
 * **Look (v1.4, "Brawl edition")**: a two-colour fight poster in hot red and black ink. The library is the
   **Fight Card** (genres are divisions, kicks are fighters), **GENERATE is the boxing glove** punching into the ring,
   and the waveform sits in a **ring** that comes alive on every hit: the wave jumps, a playhead runs through it and the
-  ropes shake (the window shakes too when you hit play from the UI). A little **boxer** at the bottom of the spine jabs
-  a heavy bag on every kick, so he punches on the beat while Logic plays. Fonts: Anton (SIL OFL) and Special Elite (Apache 2.0), embedded from `Resources/Fonts`.
+  ropes shake (the window shakes too when you hit play from the UI). A hooded **fighter** at the bottom of the spine
+  hits a heavy bag on every kick, swapping hands. When a glove lands, time nearly stops for a moment (hit-stop): the panel
+  cuts to an anime-style impact frame and the bag folds in around the glove. The kick on beat 1 of each bar (read from
+  Logic's transport) is a power shot with a red impact frame and a camera knock, and a COMBO counter tracks the run. Fonts: Anton (SIL OFL) and Special Elite (Apache 2.0), embedded from `Resources/Fonts`.
 * **Generate kick**: pick a genre, punch the GENERATE glove. The generator learnt each genre's range from the library kicks
   (pitch, sweep, envelope, click, saturation, filters) and builds a new one inside it.
   * `VARIATION` TEXTBOOK (0 %) = the genre's most typical kick, BRAWLER (100 %) = anything the genre allows.
