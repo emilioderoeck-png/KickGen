@@ -13,9 +13,16 @@ that range, so C3, C2 and C1 all give a 65 Hz kick.
 
 * **Library**: 84 designed kicks in 14 genres: Deep House, Progressive House, Acid House, Acid Techno, Minimal Techno,
   Dub Techno, Trance, Disco, Tech House, Techno, Melodic Techno, UK Garage, Electro, Drum & Bass. Plus **My Kicks** for your own (SAVE button). Each kick shows its note in the list.
-* **Generate kick**: pick a genre, press GENERATE KICK. The generator learnt each genre's range from the library kicks
+* **Look (v1.4, "Brawl edition")**: a two-colour fight poster in hot red and black ink. The library is the
+  **Fight Card** (genres are divisions, kicks are fighters), **GENERATE is the boxing glove** punching into the ring,
+  and the waveform sits in a **ring** that comes alive on every hit: the wave jumps, a playhead runs through it and the
+  ropes shake (the window shakes too when you hit play from the UI). A hooded **fighter** at the bottom of the spine
+  hits a heavy bag on every kick, swapping hands. When a glove lands, time nearly stops for a moment (hit-stop): the panel
+  cuts to an anime-style impact frame and the bag folds in around the glove. The kick on beat 1 of each bar (read from
+  Logic's transport) is a power shot with a red impact frame and a camera knock, and a COMBO counter tracks the run. Fonts: Anton (SIL OFL) and Special Elite (Apache 2.0), embedded from `Resources/Fonts`.
+* **Generate kick**: pick a genre, punch the GENERATE glove. The generator learnt each genre's range from the library kicks
   (pitch, sweep, envelope, click, saturation, filters) and builds a new one inside it.
-  * `VARIATION` 0 % = the genre's most typical kick, 100 % = anything the genre allows.
+  * `VARIATION` TEXTBOOK (0 %) = the genre's most typical kick, BRAWLER (100 %) = anything the genre allows.
   * `KEEP` Pitch / Envelope / Click / Saturation: generate new kicks without touching those parts (keep your key!).
   * `MUTATE` nudges the current kick a little, the note stays.
 * **Pitch**: `MIDI note` switch (on by default): the key you play is the kick's pitch. Off: every key plays the `NOTE`
@@ -31,7 +38,7 @@ that range, so C3, C2 and C1 all give a 65 Hz kick.
 * **Saturation**: Soft, Tube, Tape, Hard Clip, Fold, Overdrive, Bitcrush, with `DRIVE` and `MIX`. Drive makes the kick
   denser, not louder at the peak.
 * **Tone & output**: low-pass, high-pass (24 dB/oct), velocity sensitivity, level, output clipper.
-* **Waveform view**: shows the kick and its pitch sweep, note, Hz, length and peak. Click it to play; **drag it into
+* **The ring (waveform view)**: shows the kick and its pitch sweep, note, Hz, length and peak. Click it to play; **drag it into
   Logic** (or Finder) to drop the kick as a 24-bit WAV. `EXPORT WAV` saves one to a place you choose.
 * The window can be resized (drag the corner).
 
@@ -95,7 +102,8 @@ Source/DSP/Saturation.h      the saturation types
 Source/DSP/KickLibrary.h     the 84 factory kicks as readable text lines, preset parser
 Source/DSP/KickGenerator.h   genre profiles learnt from the library, Generate and Mutate
 Source/Plugin*.{h,cpp}       JUCE plugin shell and editor
-Source/UI/                   look and feel, knobs, waveform view, library browser
+Source/UI/                   look and feel, knobs, glove button, the ring (waveform), fight card (library)
+Resources/Fonts/             Anton and Special Elite fonts with their licences
 tests/test_kickgen.cpp       offline tests (no JUCE)
 tests/analyse_kicks.cpp      prints length, click, knock, oomph and drive of every library kick
 tests/analyse_wav.cpp        the same measurements for WAV files (reference kicks)
