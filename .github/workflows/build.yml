@@ -4,10 +4,14 @@ on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label (pick another one if a runner queue is stuck)
+        default: macos-15
 
 jobs:
   build:
-    runs-on: macos-15   # Apple Silicon runner; builds a universal binary
+    runs-on: ${{ inputs.runner || 'macos-15' }}   # builds a universal binary on any of them
     steps:
       - uses: actions/checkout@v5
 
