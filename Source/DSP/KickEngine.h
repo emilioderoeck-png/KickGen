@@ -2,11 +2,13 @@
 // KickGen synthesis engine. Plain C++ so it can be rendered and tested without JUCE.
 //
 // Signal path of one hit:
-//   body oscillator (pitch envelope + snap) x amp envelope  +  sub (pure sine of the same phase)  +  click layer
+//   body oscillator (pitch hold + exponential sweep + snap) -> punch (transient drive) x amp envelope
+//   crossfaded into the sub (pure sine of the same phase), + click layer
 //   -> saturation -> high-pass -> low-pass -> velocity -> level -> optional clipper
 //
 // The body and the sub share one phase accumulator, so they can never cancel each other out, and the pitch
-// envelope always lands exactly on the set note: that is the whole point of the plugin.
+// envelope always lands exactly on the set note: that is the whole point of the plugin. The loudest point of a
+// kick is in its first cycles: nothing fades in late.
 
 #include "KickParams.h"
 #include "Saturation.h"
@@ -85,7 +87,7 @@ public:
         }
         else semisOffset = 0.0;
         rng.s = seed | 1u;
-        hp1.reset(); hp2.reset(); lp1.reset(); lp2.reset(); clickF.reset(); sat.reset();
+        hp1.reset(); lp1.reset(); lp2.reset(); clickF.reset(); sat.reset();
         lastAmp = 0.0;
         updateBlock(k);
     }
@@ -110,8 +112,8 @@ public:
         f0 = fundamentalHz(k, semisOffset);
         pitchAmt = k[pPitchAmt];
         pitchTime = k[pPitchTime] * 0.001;
-        pitchCurve = k[pPitchCurve];
-        snapSemis = k[pSnap] * 24.0;   // up to two octaves for ~2 ms, like the 808's attack shift
+        pitchHold = k[pPitchHold] * 0.001;
+        snapSemis = k[pSnap] * 12.0;   // up to one extra octave for ~1 ms, like the 808's attack shift
         wave = k.i(pWave);
         phase0 = k[pPhase] / 360.0;
         subLevel = k[pSubLevel];
@@ -128,7 +130,7 @@ public:
         clickTone = k[pClickTone];
         clickLen = k[pClickLength] * 0.001;
         sat.prepare(k.i(pSatType), k[pDrive], k[pSatMix], (float) fs);
-        hp1.set(k[pHighpass], 0.5412, fs); hp2.set(k[pHighpass], 1.3066, fs);   // 4th-order Butterworth
+        hp1.set(k[pHighpass], 0.7071, fs);   // 2nd-order Butterworth: little phase smear on the attack
         lpOn = k[pLowpass] < 19990.0f;
         lp1.set(k[pLowpass], 0.5412, fs); lp2.set(k[pLowpass], 1.3066, fs);
         switch (clickType)
@@ -136,7 +138,7 @@ public:
             case 3: clickF.set(clickTone, 1.4, fs); break;     // beater: band-pass at tone
             default: clickF.set(clickTone, 0.7, fs); break;    // noise: low-pass at tone, snap: high-pass at tone
         }
-        punchLevel = k[pPunch] * 2.0;   // 100 % = the 2nd harmonic at twice the body's level
+        punch = k[pPunch];
         punchDecay = k[pPunchDecay] * 0.001;
         velGain = 1.0 - k[pVelSens] * (1.0 - vel);
         outGain = std::pow(10.0, k[pLevel] / 20.0);
@@ -181,16 +183,13 @@ public:
             else amp = ampAt(t);
             lastAmp = amp;
 
-            // ---- pitch
-            double semis = 0.0;
-            if (t < pitchTime) semis += pitchAmt * std::pow(1.0 - t / pitchTime, pitchCurve);
-            semis += snapSemis * std::exp(-t / 0.002);
+            // ---- pitch: held at the top for pitchHold, then an exponential fall onto the note
+            double semis = t < pitchHold ? pitchAmt : pitchAmt * std::exp(-(t - pitchHold) / pitchTime);
+            semis += snapSemis * std::exp(-t / 0.001);
             double f = f0 * std::pow(2.0, semis / 12.0);
             if (f > nyq) f = nyq;
 
-            const double phase_prev = phase;
-            const double ph = kTwoPi * (phase + phase0);
-            const double s = std::sin(ph);
+            const double s = std::sin(kTwoPi * (phase + phase0));
             double body;
             switch (wave)
             {
@@ -202,15 +201,35 @@ public:
             phase += f * dt;
             if (phase >= 1.0) phase -= std::floor(phase);
 
-            // ---- sub: pure sine on the same phase, its own envelope, follows a gate release
-            double sub = 0.0;
-            if (subLevel > 0.0 && t < subDecay)
+            // ---- punch: transient drive on the body. The first cycles come out fat, almost square, and it cleans
+            // up again as the drive dies away. It only reshapes each cycle, so it never moves the pitch.
+            if (punch > 0.0)
             {
-                double env = 1.0 - t / subDecay;
-                env *= env;
-                if (t < attack) env *= t / attack;
-                if (released) env *= relStartLevel > 1e-9 ? std::min(1.0, amp / relStartLevel) : 0.0;
-                sub = subLevel * env * s;
+                const double drive = 1.0 + punch * 6.0 * std::exp(-t / punchDecay);
+                body = std::tanh(drive * body) / std::tanh(drive);
+            }
+
+            double x = body * amp;
+
+            // ---- sub: the body crossfades into a clean sine on the same phase (never added on top, so the loudest
+            // point stays at the attack). It has its own envelope: held with the amp, then decaying over SUB LEN.
+            if (subLevel > 0.0)
+            {
+                const double mixAmt = subLevel * (1.0 - std::exp(-t / (pitchHold + 2.0 * pitchTime)));
+                double env = 0.0;
+                const double tail = t - attack - hold;
+                if (tail < subDecay)
+                {
+                    env = tail <= 0.0 ? 1.0 : 1.0 - tail / subDecay;
+                    env *= env;
+                    if (t < attack) env *= t / attack;
+                }
+                if (released)
+                {
+                    const double y = (t - relStartT) / release;
+                    env *= y < 1.0 ? std::pow(1.0 - y, decayCurve) : 0.0;
+                }
+                x = (1.0 - mixAmt) * x + mixAmt * env * s;
             }
 
             // ---- click
@@ -218,25 +237,12 @@ public:
             if (clickType != 0 && clickLevel > 0.0 && t < clickLen * 4.0)
                 click = clickLevel * clickSample();
 
-            // ---- punch: the body's 2nd harmonic (same phase, so always in tune: 90-120 Hz for an F0..B0 kick),
-            // on its own short envelope. This is the knock you feel in the chest.
-            double punch = 0.0;
-            if (punchLevel > 0.0 && t < punchDecay * 6.0)
-            {
-                // fades in over ~10 ms so it lands as the sweep reaches the low end, not on top of the click
-                double env = std::exp(-t / punchDecay) * (1.0 - std::exp(-t / 0.014));
-                if (t < attack) env *= t / attack;
-                if (released) env *= relStartLevel > 1e-9 ? std::min(1.0, amp / relStartLevel) : 0.0;
-                punch = punchLevel * env * std::sin(2.0 * kTwoPi * phase_prev);
-            }
-
-            double x = body * amp + sub + punch + click;
+            x += click;
 
             // ---- saturation, filters
             x = sat.process((float) x);
             double l, b, h;
             hp1.tick(x, l, b, h); x = h;
-            hp2.tick(x, l, b, h); x = h;
             if (lpOn) { lp1.tick(x, l, b, h); x = l; lp2.tick(x, l, b, h); x = l; }
 
             x *= kHeadroom * velGain * outGain;
@@ -312,7 +318,7 @@ private:
     bool finished() const
     {
         if (fadeOut >= 0.0 && fadeOut <= 0.0) return true;
-        const bool subDone = subLevel <= 0.0 || t >= subDecay;
+        const bool subDone = subLevel <= 0.0 || t >= attack + hold + subDecay;
         const bool clickDone = clickType == 0 || t >= clickLen * 4.0;
         bool ampDone;
         if (released) ampDone = t - relStartT >= release;
@@ -326,7 +332,7 @@ private:
     double endTime() const
     {
         double e = attack + hold + decay + (! gateMode && sustain > 0.0 ? release : 0.0);
-        if (subLevel > 0.0) e = std::max(e, subDecay);
+        if (subLevel > 0.0) e = std::max(e, attack + hold + subDecay);
         if (clickType != 0) e = std::max(e, clickLen * 4.0);
         if (released) e = std::max(e, relStartT + release);
         return e;
@@ -338,15 +344,15 @@ private:
     float vel = 1.0f;
     double semisOffset = 0.0;
 
-    double f0 = 43.65, pitchAmt = 36, pitchTime = 0.06, pitchCurve = 3, snapSemis = 0;
+    double f0 = 43.65, pitchAmt = 22, pitchTime = 0.011, pitchHold = 0.002, snapSemis = 0;
     int wave = 0;
-    double phase0 = 0, subLevel = 0, subDecay = 0.5, punchLevel = 0, punchDecay = 0.06;
+    double phase0 = 0, subLevel = 0, subDecay = 0.3, punch = 0, punchDecay = 0.022;
     double attack = 0, hold = 0, decay = 0.3, decayCurve = 2, sustain = 0, release = 0.2;
     int clickType = 0;
     double clickLevel = 0, clickTone = 4000, clickLen = 0.008;
     double velGain = 1, outGain = 1;
 
-    Svf hp1, hp2, lp1, lp2, clickF;
+    Svf hp1, lp1, lp2, clickF;
     Saturator sat;
     Rng rng;
 };

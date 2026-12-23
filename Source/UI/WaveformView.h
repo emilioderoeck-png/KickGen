@@ -215,13 +215,13 @@ private:
         for (int c = 1; c < cols; ++c) outlinePath.lineTo(plot.getX() + (float) c, lo[(size_t) c]);
 
         // pitch sweep, log frequency, from the note (bottom of the plot) up to the start of the sweep
-        const double pa = settings[kg::pPitchAmt], pt = settings[kg::pPitchTime] * 0.001, pc = settings[kg::pPitchCurve];
-        const double snap = settings[kg::pSnap] * 24.0;
+        const double pa = settings[kg::pPitchAmt], pt = settings[kg::pPitchTime] * 0.001, ph = settings[kg::pPitchHold] * 0.001;
+        const double snap = settings[kg::pSnap] * 12.0;
         const double top = std::max(1.0, pa + snap);
         for (int c = 0; c < cols; c += 2)
         {
             const double t = (double) c / cols * duration;
-            double semis = (t < pt ? pa * std::pow(1.0 - t / pt, pc) : 0.0) + snap * std::exp(-t / 0.002);
+            const double semis = (t < ph ? pa : pa * std::exp(-(t - ph) / pt)) + snap * std::exp(-t / 0.001);
             const float y = plot.getBottom() - 10.0f - (float) (semis / top) * (plot.getHeight() - 36.0f);
             if (c == 0) pitchPath.startNewSubPath(plot.getX(), y); else pitchPath.lineTo(plot.getX() + (float) c, y);
         }

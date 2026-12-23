@@ -127,7 +127,7 @@ MainView::MainView(KickGenProcessor& p) : proc(p), library(p)
     auto& st = proc.apvts;
     // short labels inside a strip (the host still shows the full parameter names)
     const std::map<int, juce::String> labels {
-        { kg::pPitchAmt, "AMOUNT" }, { kg::pPitchTime, "TIME" }, { kg::pPitchCurve, "CURVE" }, { kg::pPhase, "PHASE" },
+        { kg::pPitchAmt, "AMOUNT" }, { kg::pPitchTime, "TIME" }, { kg::pPitchHold, "HOLD" }, { kg::pPhase, "PHASE" },
         { kg::pDecayCurve, "CURVE" }, { kg::pClickType, "TYPE" }, { kg::pClickLevel, "LEVEL" }, { kg::pClickTone, "TONE" },
         { kg::pClickLength, "LENGTH" }, { kg::pSatType, "TYPE" }, { kg::pSatMix, "MIX" },
         { kg::pPunchDecay, "PUNCH LEN" }, { kg::pSubDecay, "SUB LEN" }
@@ -157,7 +157,7 @@ MainView::MainView(KickGenProcessor& p) : proc(p), library(p)
     knob(pitchSec, pFine);
     knob(pitchSec, pPitchAmt);
     knob(pitchSec, pPitchTime);
-    knob(pitchSec, pPitchCurve);
+    knob(pitchSec, pPitchHold);
     knob(pitchSec, pSnap);
     toggle(pitchSec, pFollowMidi, "FOLLOW", "MIDI");
 

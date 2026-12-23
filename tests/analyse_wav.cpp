@@ -56,16 +56,17 @@ int main(int argc, char** argv)
         size_t st = 0; float pk = 0; for (float v : x) pk = std::max(pk, std::fabs(v));
         while (st < x.size() && std::fabs(x[st]) < pk * 0.02f) ++st;
         x.erase(x.begin(), x.begin() + (long) st);
-        const auto s = analyseSamples(x, fs, 0.0);
+        const auto s = analyseSamples(x, fs);
+        const auto h = measureTime(x, fs);
         std::string name = argv[a]; name = name.substr(name.find_last_of('/') + 1);
-        std::printf("%-28s t-20 %4.0f t-40 %4.0f note %3.0f Hz knock %6.1f oomph %5.1f atk-top %6.1f peak %5.1f rms %5.1f | <60 %5.1f 60-120 %5.1f 120-300 %5.1f 300-2k %5.1f >2k %5.1f\n",
-                    name.c_str(), s.t20, s.t40, s.peakHz, s.knock, s.oomph, s.atkTop, s.peakDb, s.rmsDb, s.band[0], s.band[1], s.band[2], s.band[3], s.band[4]);
-        const double v[12] = { s.t20, s.t40, s.peakHz, s.knock, s.oomph, s.atkTop, s.rmsDb - s.peakDb, s.band[0], s.band[1], s.band[2], s.band[3], s.band[4] };
+        std::printf("%-28s t-20 %4.0f t-40 %4.0f note %3.0f Hz tpk %5.1f ms rms10 %5.1f ratio@3/20 %4.1f %4.1f atk-top %6.1f peak %5.1f rms %5.1f | <60 %5.1f 60-120 %5.1f 120-300 %5.1f 300-2k %5.1f >2k %5.1f\n",
+                    name.c_str(), s.t20, s.t40, s.peakHz, h.peakMs, h.rms10, h.ratio3, h.ratio20, s.atkTop, s.peakDb, s.rmsDb, s.band[0], s.band[1], s.band[2], s.band[3], s.band[4]);
+        const double v[12] = { s.t20, s.t40, s.peakHz, h.peakMs, h.rms10, s.atkTop, s.rmsDb - s.peakDb, s.band[0], s.band[1], s.band[2], s.band[3], s.band[4] };
         for (int i = 0; i < 12; ++i) sums[i] += v[i];
         ++n;
     }
     if (n)
-        std::printf("AVERAGE (%d) t-20 %.0f t-40 %.0f note %.0f Hz knock %.1f oomph %.1f atk-top %.1f rms-peak %.1f | <60 %.1f 60-120 %.1f 120-300 %.1f 300-2k %.1f >2k %.1f\n",
+        std::printf("AVERAGE (%d) t-20 %.0f t-40 %.0f note %.0f Hz tpk %.1f ms rms10 %.1f atk-top %.1f rms-peak %.1f | <60 %.1f 60-120 %.1f 120-300 %.1f 300-2k %.1f >2k %.1f\n",
                     n, sums[0] / n, sums[1] / n, sums[2] / n, sums[3] / n, sums[4] / n, sums[5] / n, sums[6] / n, sums[7] / n, sums[8] / n, sums[9] / n, sums[10] / n, sums[11] / n);
     return 0;
 }

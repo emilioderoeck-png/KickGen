@@ -7,9 +7,13 @@
 // kick (0) to anything inside the range (1). Locks keep parts of the current kick untouched.
 //
 // The note is always a whole semitone (fine = 0), so a generated kick is always in tune.
+//
+// Every candidate is rendered and held against the sound targets (KickTargets.h): one that would swell instead of hit,
+// ring too long or click too much is thrown away and drawn again, a little closer to the genre's typical kick.
 
 #include "KickLibrary.h"
 #include "KickEngine.h"
+#include "KickTargets.h"
 
 #include <algorithm>
 #include <cmath>
@@ -152,11 +156,18 @@ inline void normaliseLevel(KickSettings& k, double peakDb = -1.0)
     }
 }
 
-inline KickSettings generateKick(int genre, float variation, const GenLocks& locks, const KickSettings& current, uint64_t seed)
+// How far a kick is outside the sound targets (0 = it meets them all).
+inline double kickPenalty(const KickSettings& kick, const std::string& genre)
 {
-    const auto& g = profileFor(genre);
-    GenRng rng(seed);
-    variation = std::clamp(variation, 0.0f, 1.0f);
+    KickSettings k = kick;
+    k.set(pLevel, 0.0f);       // the targets are relative to the kick's own peak
+    k.set(pOutClip, 0.0f);
+    const double fs = 44100.0;
+    return targetPenalty(measureTime(renderKick(k, fs, 2.0), fs), genre, fundamentalHz(k), 0.3);
+}
+
+inline KickSettings drawKick(const GenreProfile& g, float variation, const GenLocks& locks, const KickSettings& current, GenRng& rng)
+{
     KickSettings k = current;
     for (int p = 0; p < NumParams; ++p)
     {
@@ -189,30 +200,61 @@ inline KickSettings generateKick(int genre, float variation, const GenLocks& loc
     if (! locks.envelope && k[pSustain] < 0.02f) k.set(pSustain, 0.0f);
     if (k[pSubLevel] < 0.04f) k.set(pSubLevel, 0.0f);
     else if (k[pSubDecay] < k[pDecay] * 0.8f) k.set(pSubDecay, k[pDecay] * (1.0f + 0.5f * rng.uni()));
-    normaliseLevel(k);
+    // saturation stays subtle (acid techno may be pushed harder)
+    if (! locks.saturation) k.set(pDrive, std::min(k[pDrive], g.genre == "Acid Techno" ? 6.0f : 4.0f));
     return k;
 }
 
+inline KickSettings generateKick(int genre, float variation, const GenLocks& locks, const KickSettings& current, uint64_t seed)
+{
+    const auto& g = profileFor(genre);
+    GenRng rng(seed);
+    variation = std::clamp(variation, 0.0f, 1.0f);
+    constexpr int tries = 24;
+    KickSettings best;
+    double bestMiss = 1e30;
+    for (int i = 0; i < tries && bestMiss > 0.0; ++i)
+    {
+        const float v = variation * (1.0f - (float) i / (float) tries);
+        const auto k = drawKick(g, v, locks, current, rng);
+        const double miss = kickPenalty(k, g.genre);
+        if (miss < bestMiss) { bestMiss = miss; best = k; }
+    }
+    normaliseLevel(best);
+    return best;
+}
+
 // Small random nudge around the current kick (amount 0..1 of each knob's travel; times and frequencies move in octaves).
+// A nudge never takes the kick further from the sound targets than it already was.
 inline KickSettings mutateKick(const KickSettings& current, float amount, const GenLocks& locks, uint64_t seed)
 {
     GenRng rng(seed);
-    KickSettings k = current;
-    for (int p = 0; p < NumParams; ++p)
+    const double was = kickPenalty(current, "");
+    constexpr int tries = 12;
+    KickSettings best = current;
+    double bestMiss = 1e30;
+    for (int i = 0; i < tries && bestMiss > was; ++i)
     {
-        if (! isGenerated(p) || isLockedBy(p, locks) || p == pNote) continue;
-        const auto& s = specs()[(size_t) p];
-        if (s.type == PType::Choice)
+        const float a = amount * (1.0f - (float) i / (float) tries);
+        KickSettings k = current;
+        for (int p = 0; p < NumParams; ++p)
         {
-            if (p != pTrigMode && rng.uni() < amount * 0.35f) k.set(p, (float) (int) (rng.uni() * (float) s.choices.size()));
-            continue;
+            if (! isGenerated(p) || isLockedBy(p, locks) || p == pNote) continue;
+            const auto& s = specs()[(size_t) p];
+            if (s.type == PType::Choice)
+            {
+                if (p != pTrigMode && rng.uni() < a * 0.35f) k.set(p, (float) (int) (rng.uni() * (float) s.choices.size()));
+                continue;
+            }
+            const float d = (rng.uni() * 2.0f - 1.0f) * a;
+            if (isLogParam(p)) k.set(p, k[p] * std::pow(2.0f, d * 1.5f));
+            else k.set(p, k[p] + d * (s.max - s.min) * 0.5f);
         }
-        const float d = (rng.uni() * 2.0f - 1.0f) * amount;
-        if (isLogParam(p)) k.set(p, k[p] * std::pow(2.0f, d * 1.5f));
-        else k.set(p, k[p] + d * (s.max - s.min) * 0.5f);
+        const double miss = kickPenalty(k, "");
+        if (miss < bestMiss) { bestMiss = miss; best = k; }
     }
-    normaliseLevel(k);
-    return k;
+    normaliseLevel(best);
+    return best;
 }
 
 } // namespace kg

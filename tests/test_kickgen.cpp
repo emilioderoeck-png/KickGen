@@ -33,6 +33,14 @@ static double measureHz(const std::vector<float>& x, double fs, size_t from, siz
     return fs * count / (last - first);
 }
 
+static void checkTargets(const KickSettings& k, const std::string& genre, const std::string& name, double fs)
+{
+    const auto st = measureTime(renderKick(k, fs, 4.0), fs);
+    for (auto& c : targetChecks(st, genre, fundamentalHz(k)))
+        CHECK(c.miss() <= 0.0, "%s %s at %.0f: %s = %.2f, want %.1f .. %.1f",
+              genre.c_str(), name.c_str(), fs, c.name, c.value, c.lo, c.hi);
+}
+
 int main()
 {
     // ---------------------------------------------------------------- library
@@ -85,11 +93,11 @@ int main()
         for (auto& p : lib)
         {
             KickSettings k = p.settings;
-            k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pSubLevel, 0); k.set(pPunch, 0);
+            k.set(pSatType, satOff); k.set(pClickType, 0); k.set(pSubLevel, 0); k.set(pPunch, 0); k.set(pSnap, 0);
             k.set(pHighpass, 10); k.set(pLowpass, 20000); k.set(pTrigMode, 1); k.set(pSustain, 0.5f);
             k.set(pDecay, std::max(k[pDecay], 200.0f));
             auto x = renderKick(k, fs, 2.0, 1.0f, 1.5);
-            const double tStart = k[pAttack] * 0.001 + k[pPitchTime] * 0.001 + 0.03;
+            const double tStart = k[pAttack] * 0.001 + (k[pPitchHold] + 10.0f * k[pPitchTime]) * 0.001 + 0.03;
             const size_t from = (size_t) (tStart * fs);
             const double hz = measureHz(x, fs, from, from + (size_t) (0.4 * fs));
             const double want = fundamentalHz(k);
@@ -236,15 +244,11 @@ int main()
                     ++rendered;
                     CHECK(allFinite(x) && peakOf(x) > 0.2f && peakOf(x) <= 1.001f, "%s generated #%d peak %.3f",
                           genreNames()[(size_t) g].c_str(), i, peakOf(x));
-                    // generated kicks follow the same sound targets as the library (with a little slack)
-                    const std::string gn = genreNames()[(size_t) g];
-                    const bool longKick = gn == "Dub Techno" || gn == "Electro";
-                    const auto st = analyse(k, fs);
-                    CHECK(longKick || st.t20 <= 320.0, "%s generated #%d too long: %.0f ms", gn.c_str(), i, st.t20);
-                    CHECK(st.atkTop <= -19.0, "%s generated #%d too clicky: %.1f dB", gn.c_str(), i, st.atkTop);
-                    CHECK(st.band[1] >= -7.5, "%s generated #%d weak 60-120 Hz: %.1f dB", gn.c_str(), i, st.band[1]);
-                    CHECK(st.peakDb > -2.0, "%s generated #%d peaks at %.1f dBFS", gn.c_str(), i, st.peakDb);
+                    CHECK(analyse(k, fs).peakDb > -2.0, "%s generated #%d is quiet", genreNames()[(size_t) g].c_str(), i);
                 }
+                // every generated kick meets the same sound targets as the library (both sample rates)
+                for (double rate : { 44100.0, 48000.0 })
+                    checkTargets(k, genreNames()[(size_t) g], "generated #" + std::to_string(i), rate);
             }
             std::printf("  %-18s avg tail %.1f Hz, decay %.0f..%.0f ms, drive %.0f..%.0f dB\n", genreNames()[(size_t) g].c_str(),
                         sumHz / n, prof.r[pDecay].lo, prof.r[pDecay].hi, prof.r[pDrive].lo, prof.r[pDrive].hi);
@@ -269,32 +273,24 @@ int main()
         CHECK(same0, "variation 0 is not stable");
     }
 
-    // ---------------------------------------------------------------- sound targets (first listening round:
-    // "too saturated, too long, too clicky, no 90-120 Hz", then "needs the oomph back")
+    // ---------------------------------------------------------------- sound targets
+    // The timing, pitch, decay and spectrum targets of Source/DSP/KickTargets.h: a kick has to hit (loudest in the
+    // first 15 ms, fat first 10 ms), sweep like a real one, land cleanly on its note and stay dark enough.
     {
         const double fs = 48000.0;
+        checkTargets(KickSettings(), "", "init patch", fs);
         for (auto& p : lib)
         {
+            checkTargets(p.settings, p.genre, p.name, fs);
+            checkTargets(p.settings, p.genre, p.name, 44100.0);
+
             const auto st = analyse(p.settings, fs);
             const bool heavy = p.genre == "Acid Techno";
             const bool longKick = p.genre == "Dub Techno" || p.genre == "Electro";
-            const bool deep = longKick || p.genre == "Disco";
             const float drive = p.settings.i(pSatType) == satOff ? 0.0f : p.settings[pDrive];
             CHECK(drive <= (p.settings.i(pSatType) == satBitcrush ? 12.0f : (heavy ? 6.0f : 4.0f)),
                   "%s drive %.1f dB", p.name.c_str(), drive);
-            CHECK(longKick || st.t20 <= 300.0, "%s too long: falls 20 dB after %.0f ms", p.name.c_str(), st.t20);
-            CHECK(longKick || st.t40 <= 400.0, "%s too long: falls 40 dB after %.0f ms", p.name.c_str(), st.t40);
-            CHECK(st.atkTop <= -25.0, "%s too clicky: attack top %.1f dB", p.name.c_str(), st.atkTop);
-            // third listening round: "barely any low end, very weak" -> match the reference kicks (909, club and
-            // distorted kick samples): energy per band within 3 dB of the reference average, peak at -1 dBFS
-            if (! deep)
-            {
-                const double ref[5] = { -6.5, -4.4, -5.6, -14.6, -28.7 };   // <60, 60-120, 120-300, 300-2k, >2k (dB re total)
-                const double tol[5] = { 3.0, 2.0, 3.0, 6.0, 8.0 };
-                for (int bnd = 0; bnd < 5; ++bnd)
-                    // darker than the references at the top is fine (less click was asked for), brighter is not
-                    CHECK(std::fabs(st.band[bnd] - ref[bnd]) <= tol[bnd] || (bnd == 4 && st.band[bnd] < ref[bnd] && st.band[bnd] > ref[bnd] - 14.0), "%s band %d at %.1f dB, reference %.1f", p.name.c_str(), bnd, st.band[bnd], ref[bnd]);
-            }
+            CHECK(longKick || st.t40 <= 450.0, "%s too long: falls 40 dB after %.0f ms", p.name.c_str(), st.t40);
             CHECK(st.peakDb > -2.0 && st.peakDb <= 0.0, "%s peaks at %.1f dBFS", p.name.c_str(), st.peakDb);
             CHECK(st.rmsDb > -12.5, "%s weak: RMS %.1f dBFS over the first 150 ms", p.name.c_str(), st.rmsDb);
             CHECK(st.peakHz >= 0.85 * fundamentalHz(p.settings), "%s peaks at %.0f Hz, below its note", p.name.c_str(), st.peakHz);

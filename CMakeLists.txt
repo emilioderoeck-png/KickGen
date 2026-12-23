@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KickGen VERSION 1.4.0)
+project(KickGen VERSION 1.5.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -60,6 +60,7 @@ target_sources(KickGen PRIVATE
     Source/DSP/KickParams.h
     Source/DSP/Saturation.h
     Source/DSP/KickEngine.h
+    Source/DSP/KickTargets.h
     Source/DSP/KickLibrary.h
     Source/DSP/KickGenerator.h)
 
