@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KickGen VERSION 1.3.0)
+project(KickGen VERSION 1.5.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,6 +43,10 @@ juce_add_plugin(KickGen
     AU_MAIN_TYPE            kAudioUnitType_MusicDevice
     VST3_CATEGORIES         Instrument Drum)
 
+juce_add_binary_data(KickGenData SOURCES
+    Resources/Fonts/Anton-Regular.ttf
+    Resources/Fonts/SpecialElite-Regular.ttf)
+
 target_sources(KickGen PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginProcessor.h
@@ -52,9 +56,11 @@ target_sources(KickGen PRIVATE
     Source/UI/Controls.h
     Source/UI/WaveformView.h
     Source/UI/LibraryPanel.h
+    Source/UI/BoxerView.h
     Source/DSP/KickParams.h
     Source/DSP/Saturation.h
     Source/DSP/KickEngine.h
+    Source/DSP/KickTargets.h
     Source/DSP/KickLibrary.h
     Source/DSP/KickGenerator.h)
 
@@ -68,6 +74,7 @@ target_compile_definitions(KickGen PUBLIC
 
 target_link_libraries(KickGen
     PRIVATE
+        KickGenData
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

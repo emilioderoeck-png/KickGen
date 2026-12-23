@@ -1,6 +1,9 @@
 #pragma once
 // Measurements of a rendered kick, shared by tests/analyse_kicks.cpp and tests/test_kickgen.cpp.
+// The time-domain measurements (pitch ratio from zero crossings, windowed peaks, RMS over 10/50/100/200 ms, time to
+// peak) and the targets live in Source/DSP/KickTargets.h, because "Generate kick" checks itself against them too.
 #include "KickEngine.h"
+#include "KickTargets.h"
 #include <cmath>
 #include <vector>
 
@@ -9,7 +12,7 @@ namespace kg
 
 struct KickStats
 {
-    double t20, t40, top, mid, peakDb, peakHz, punch, knock, atkTop, oomph;
+    double t20, t40, top, mid, peakDb, peakHz, atkTop;
     double rmsDb;                 // RMS of the first 150 ms, dBFS (how loud it hits)
     double band[5];               // share of energy (dB re total) below 60 Hz, 60-120, 120-300, 300-2k, above 2k
 };
@@ -36,31 +39,14 @@ static std::vector<double> lowSpectrum(const std::vector<float>& x, double fs, s
     return out;
 }
 
-static double bandEnergy(const std::vector<float>& x, double fs, double hpHz, double lpHz)
+static KickStats analyseSamples(const std::vector<float>& x, double fs);
+
+inline KickStats analyse(const KickSettings& k, double fs)
 {
-    Svf a, b, c, d;
-    if (hpHz > 0) { a.set(hpHz, 0.5412, fs); b.set(hpHz, 1.3066, fs); }
-    if (lpHz > 0) { c.set(lpHz, 0.5412, fs); d.set(lpHz, 1.3066, fs); }
-    double e = 0, l, bp, h;
-    for (float s : x)
-    {
-        double y = s;
-        if (hpHz > 0) { a.tick(y, l, bp, h); y = h; b.tick(y, l, bp, h); y = h; }
-        if (lpHz > 0) { c.tick(y, l, bp, h); y = l; d.tick(y, l, bp, h); y = l; }
-        e += y * y;
-    }
-    return e + 1e-20;
+    return analyseSamples(renderKick(k, fs, 4.0), fs);
 }
 
-static KickStats analyseSamples(const std::vector<float>& x, double fs, double f0);
-
-static KickStats analyse(const KickSettings& k, double fs)
-{
-    return analyseSamples(renderKick(k, fs, 4.0), fs, fundamentalHz(k));
-}
-
-// f0 <= 0: take the strongest low frequency as the note (for samples)
-static KickStats analyseSamples(const std::vector<float>& x, double fs, double f0)
+static KickStats analyseSamples(const std::vector<float>& x, double fs)
 {
     KickStats s {};
     const int win = (int) (0.005 * fs);
@@ -88,23 +74,10 @@ static KickStats analyseSamples(const std::vector<float>& x, double fs, double f
     const auto sp = lowSpectrum(x, fs, fr);
     size_t best = 0; for (size_t i = 0; i < sp.size(); ++i) if (sp[i] > sp[best]) best = i;
     s.peakHz = fr[best];
-    double punch = 0; int cnt = 0;
-    for (size_t i = 0; i < sp.size(); ++i) if (fr[i] >= 90 && fr[i] <= 120) { punch += std::pow(10.0, sp[i] / 10.0); ++cnt; }
-    // strongest bin in the band (a tonal knock is a narrow peak, averaging would hide it)
-    double bandMax = -1e9;
-    for (size_t i = 0; i < sp.size(); ++i) if (fr[i] >= 90 && fr[i] <= 120) bandMax = std::max(bandMax, sp[i]);
-    s.punch = bandMax - sp[best];
-    // knock: strongest level around twice the note (the 2nd harmonic region, 90-120 Hz for an F#0..A#0 kick)
-    if (f0 <= 0.0) f0 = s.peakHz;
-    double knockMax = -1e9;
-    for (size_t i = 0; i < sp.size(); ++i) if (fr[i] >= 1.8 * f0 && fr[i] <= 2.3 * f0) knockMax = std::max(knockMax, sp[i]);
-    s.knock = knockMax - sp[best];
     // attack brightness: >2 kHz in the first 30 ms vs <150 Hz in the first 150 ms
     std::vector<float> a30(x.begin(), x.begin() + (long) std::min(x.size(), (size_t) (0.03 * fs)));
     std::vector<float> a150(x.begin(), x.begin() + (long) std::min(x.size(), (size_t) (0.15 * fs)));
     s.atkTop = 10.0 * std::log10(bandEnergy(a30, fs, 2000, 0) / bandEnergy(a150, fs, 0, 150));
-    // oomph: energy at and below the note (up to 1.4x) against the knock band (1.6x..2.6x the note), whole kick
-    s.oomph = 10.0 * std::log10(bandEnergy(x, fs, 0, 1.4 * f0) / bandEnergy(x, fs, 1.6 * f0, 2.6 * f0));
     {
         const size_t n150 = std::min(x.size(), (size_t) (0.15 * fs));
         double e = 0; for (size_t i = 0; i < n150; ++i) e += (double) x[i] * x[i];

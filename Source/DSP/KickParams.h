@@ -16,7 +16,7 @@ enum class PType { Float, Int, Choice, Bool };
 enum P : int
 {
     // pitch
-    pNote, pFine, pFollowMidi, pPitchAmt, pPitchTime, pPitchCurve, pSnap,
+    pNote, pFine, pFollowMidi, pPitchAmt, pPitchTime, pPitchHold, pSnap,
     // body
     pWave, pPhase, pPunch, pPunchDecay, pSubLevel, pSubDecay,
     // amp
@@ -76,21 +76,21 @@ inline const std::array<ParamSpec, NumParams>& specs()
         { "note",        "Note",         PType::Int,    (float) kMinNote, (float) kMaxNote, 35.0f, 0, "", {} },   // B0 = 61.7 Hz
         { "fine",        "Fine",         PType::Float, -100.0f, 100.0f,   0.0f,   0, "ct", {} },
         { "followMidi",  "Follow MIDI",  PType::Bool,     0.0f,   1.0f,   1.0f,   0, "", {} },
-        { "pitchAmt",    "Pitch Amount", PType::Float,    0.0f,  48.0f,  36.0f,   0, "st", {} },
-        { "pitchTime",   "Pitch Time",   PType::Float,    3.0f, 500.0f,  80.0f,  60, "ms", {} },
-        { "pitchCurve",  "Pitch Curve",  PType::Float,    0.5f,   8.0f,   2.6f,   0, "", {} },
+        { "pitchAmt",    "Pitch Amount", PType::Float,    0.0f,  36.0f,  22.0f,   0, "st", {} },
+        { "pitchTime",   "Pitch Time",   PType::Float,    2.0f,  60.0f,  11.0f,  12, "ms", {} },
+        { "pitchHold",   "Pitch Hold",   PType::Float,    0.0f,  10.0f,   2.0f,   0, "ms", {} },
         { "snap",        "Snap",         PType::Float,    0.0f,   1.0f,   0.3f,   0, "", {} },
 
         { "wave",        "Wave",         PType::Choice,   0.0f,   3.0f,   0.0f,   0, "", waveNames() },
         { "phase",       "Start Phase",  PType::Float,    0.0f,  90.0f,   0.0f,   0, "deg", {} },
-        { "punch",       "Punch",        PType::Float,    0.0f,   1.0f,   0.5f,   0, "", {} },
-        { "punchDecay",  "Punch Decay",  PType::Float,   10.0f, 200.0f,  60.0f,  50, "ms", {} },
-        { "subLevel",    "Sub",          PType::Float,    0.0f,   1.0f,   0.5f,   0, "", {} },
+        { "punch",       "Punch",        PType::Float,    0.0f,   1.0f,   0.4f,   0, "", {} },
+        { "punchDecay",  "Punch Decay",  PType::Float,    5.0f,  80.0f,  22.0f,  25, "ms", {} },
+        { "subLevel",    "Sub",          PType::Float,    0.0f,   1.0f,   0.35f,  0, "", {} },
         { "subDecay",    "Sub Decay",    PType::Float,   30.0f, 3000.0f, 300.0f, 400, "ms", {} },
 
         { "attack",      "Attack",       PType::Float,    0.0f,  20.0f,   0.0f,   3, "ms", {} },
-        { "hold",        "Hold",         PType::Float,    0.0f, 400.0f,  30.0f,  60, "ms", {} },
-        { "decay",       "Decay",        PType::Float,   10.0f, 3000.0f, 240.0f, 350, "ms", {} },
+        { "hold",        "Hold",         PType::Float,    0.0f, 400.0f,  12.0f,  60, "ms", {} },
+        { "decay",       "Decay",        PType::Float,   10.0f, 3000.0f, 260.0f, 350, "ms", {} },
         { "decayCurve",  "Decay Curve",  PType::Float,    0.5f,   6.0f,   2.1f,   0, "", {} },
         { "sustain",     "Sustain",      PType::Float,    0.0f,   1.0f,   0.0f,  0, "", {} },
         { "release",     "Release",      PType::Float,    5.0f, 3000.0f,  30.0f, 300, "ms", {} },
@@ -106,9 +106,9 @@ inline const std::array<ParamSpec, NumParams>& specs()
         { "satMix",      "Sat Mix",      PType::Float,    0.0f,   1.0f,   1.0f,   0, "", {} },
 
         { "lowpass",     "Low-pass",     PType::Float,  200.0f, 20000.0f, 14000.0f, 3000, "Hz", {} },
-        { "highpass",    "High-pass",    PType::Float,   10.0f, 250.0f,  30.0f,  40, "Hz", {} },
+        { "highpass",    "High-pass",    PType::Float,   10.0f, 250.0f,  20.0f,  40, "Hz", {} },
         { "velSens",     "Velocity",     PType::Float,    0.0f,   1.0f,   0.5f,   0, "", {} },
-        { "level",       "Level",        PType::Float,  -24.0f,  12.0f,   4.5f,   0, "dB", {} },
+        { "level",       "Level",        PType::Float,  -24.0f,  12.0f,   6.0f,   0, "dB", {} },
         { "outClip",     "Clipper",      PType::Bool,     0.0f,   1.0f,   1.0f,   0, "", {} },
     }};
     return s;
